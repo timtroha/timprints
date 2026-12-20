@@ -76,10 +76,32 @@ dialog h3{margin:0 0 4px}
 .field-row{display:grid;grid-template-columns:1.4fr .9fr 1.4fr auto;gap:8px;align-items:center}
 .field-row .inline{justify-content:flex-end;flex-wrap:wrap}
 @media(max-width:760px){.field-row{grid-template-columns:1fr}.field-row .inline{justify-content:flex-start}}
+/* ---- Božična tema ---- */
+body.xmas{background-image:linear-gradient(180deg,rgba(120,170,230,.12),transparent 380px);background-repeat:no-repeat}
+body.xmas .brand::after{content:" 🎄"}
+body.xmas .panel,body.xmas .side-card,body.xmas .admin-section{position:relative}
+body.xmas .panel::before,body.xmas .side-card::before,body.xmas .admin-section::before{
+  content:"";position:absolute;left:16px;right:16px;bottom:calc(100% - 1px);height:calc(var(--snow,0) * 13px);pointer-events:none;z-index:1;
+  background:
+    radial-gradient(ellipse 50% 100% at 50% 100%,#fff 97%,transparent 100%) 0 0/30px 100% repeat-x,
+    linear-gradient(#fff,#fff) 0 100%/100% 45% no-repeat;
+  border-radius:8px 8px 0 0;
+  filter:drop-shadow(0 -1px 0 rgba(90,130,190,.6)) drop-shadow(0 -2px 3px rgba(90,130,190,.3))
+}
+body.xmas header::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:12px;pointer-events:none;
+  background:
+    radial-gradient(circle at 10px 5px,#ff5252 0 3.5px,transparent 4.5px) 0 0/80px 12px repeat-x,
+    radial-gradient(circle at 30px 5px,#ffd24d 0 3.5px,transparent 4.5px) 0 0/80px 12px repeat-x,
+    radial-gradient(circle at 50px 5px,#4ade80 0 3.5px,transparent 4.5px) 0 0/80px 12px repeat-x,
+    radial-gradient(circle at 70px 5px,#60a5fa 0 3.5px,transparent 4.5px) 0 0/80px 12px repeat-x;
+  animation:xlights 2.4s ease-in-out infinite alternate}
+@keyframes xlights{from{opacity:.5}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){body.xmas header::after{animation:none}}
+#snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 </style>
 </head>
 <body>
-<header><div class="brand" id="siteBrand">timprints<span>.</span>si</div><div class="header-actions"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Preklopi svetli ali temni način" title="Preklopi temo"><span id="themeIcon">☾</span></button></div></header>
+<header><div class="brand" id="siteBrand">timprints<span>.</span>si</div><div class="header-actions"><button class="theme-toggle" id="xmasToggle" type="button" aria-label="Božična tema" title="Božična tema"><span>🎄</span></button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Preklopi svetli ali temni način" title="Preklopi temo"><span id="themeIcon">☾</span></button></div></header>
 <main id="publicView">
   <section class="hero"><div class="eyebrow" id="copy_heroEyebrow">3D tisk po naročilu</div><h1 id="copy_heroTitle">Tvoja ideja.<br>Naš 3D tisk.</h1><p id="copy_heroSubtitle">Pošlji model, izberi material in eno ali več barv. Za ostalo se dogovorimo.</p></section>
   <div class="status" id="syncStatus" role="status" style="margin:-12px 0 18px"></div>
@@ -367,6 +389,7 @@ const DEFAULT_COPY = {
   modelLinksLabel: "Modele lahko najdeš na:",
   modelLinks: "MakerWorld | https://makerworld.com\nPrintables | https://www.printables.com\nThingiverse | https://www.thingiverse.com\nCults3D | https://cults3d.com",
   sizeLimit: "Največja velikost modela: 25 × 25 × 25 cm.",
+  xmas: "da",
   sizeShow: "da",
   sizeTitle: "Velikost modela (neobvezno)",
   widthLabel: "Širina ({unit})",
@@ -423,6 +446,7 @@ const COPY_FIELDS = [
   ["modelLinksLabel", "Besedilo pred seznamom strani z modeli"],
   ["modelLinks", "Strani z modeli (ena na vrstico: Ime | https://povezava)", "full"],
   ["sizeLimit", "Obvestilo o največji velikosti modela", "full"],
+  ["xmas", "Božična tema za vse obiskovalce (da / ne)"],
   ["sizeShow", "Prikaži polje za velikost (da / ne)"],
   ["sizeTitle", "Naslov polja za velikost"],
   ["widthLabel", "Oznaka širine ({unit} = enota mer)"],
@@ -486,6 +510,7 @@ function applySiteCopy() {
   $("sizeGroup").classList.toggle("hidden", String(siteCopy.sizeShow || "da").trim().toLowerCase() === "ne");
   if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
   renderColors();
+  applyXmas();
 }
 
 function renderModelLinks() {
@@ -1321,6 +1346,103 @@ $("resetCopy").onclick = async () => {
   } catch (err) {
     alert("Ponastavitev ni uspela: " + err.message);
   }
+};
+
+// ---------------------------------------------------------------------
+// Božična tema: sneženje + sneg, ki se postopoma nabira na kartah
+// ---------------------------------------------------------------------
+const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+let snowCanvas = null, snowCtx = null, flakes = [], snowRaf = 0, snowTimer = 0;
+const SNOW_GROW_MS = 180000; // sneg na kartah doseže polno višino v 3 minutah
+
+function xmasWanted() {
+  let pref = null;
+  try { pref = localStorage.getItem("timprintsXmas"); } catch (_) {}
+  if (pref === "on") return true;
+  if (pref === "off") return false;
+  return String(siteCopy.xmas || "ne").trim().toLowerCase() === "da";
+}
+
+function snowGrowth() {
+  if (reduceMotion) return 1;
+  let start = 0;
+  try { start = Number(sessionStorage.getItem("timprintsSnowStart")) || 0; } catch (_) {}
+  if (!start) { start = Date.now(); try { sessionStorage.setItem("timprintsSnowStart", String(start)); } catch (_) {} }
+  return Math.min(1, (Date.now() - start) / SNOW_GROW_MS);
+}
+function updateSnowCaps() {
+  document.documentElement.style.setProperty("--snow", snowGrowth().toFixed(3));
+}
+
+function newFlake(f, initial) {
+  const W = window.innerWidth, H = window.innerHeight;
+  f.x = Math.random() * W;
+  f.y = initial ? Math.random() * H : -10;
+  f.r = 1 + Math.random() * 2.6;
+  f.vy = 0.35 + f.r * 0.32 + Math.random() * 0.35;
+  f.ph = Math.random() * 6.28;
+  f.sw = 0.25 + Math.random() * 0.6;
+  return f;
+}
+function resizeSnow() {
+  if (!snowCanvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  snowCanvas.width = Math.round(window.innerWidth * dpr);
+  snowCanvas.height = Math.round(window.innerHeight * dpr);
+  snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  snowCtx.fillStyle = "rgba(255,255,255,.95)";
+  snowCtx.shadowColor = "rgba(100,140,205,.85)";
+  snowCtx.shadowBlur = 4;
+}
+function snowLoop(t) {
+  const W = window.innerWidth, H = window.innerHeight;
+  snowCtx.clearRect(0, 0, W, H);
+  for (const f of flakes) {
+    f.y += f.vy;
+    f.x += Math.sin(t / 1200 + f.ph) * f.sw;
+    if (f.y > H + 10 || f.x < -20 || f.x > W + 20) newFlake(f, false);
+    snowCtx.beginPath();
+    snowCtx.arc(f.x, f.y, f.r, 0, 6.2832);
+    snowCtx.fill();
+  }
+  snowRaf = requestAnimationFrame(snowLoop);
+}
+function startSnow() {
+  updateSnowCaps();
+  clearInterval(snowTimer);
+  snowTimer = setInterval(updateSnowCaps, 2000);
+  if (reduceMotion || snowRaf) return;
+  if (!snowCanvas) {
+    snowCanvas = document.createElement("canvas");
+    snowCanvas.id = "snowCanvas";
+    snowCanvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(snowCanvas);
+    snowCtx = snowCanvas.getContext("2d");
+    window.addEventListener("resize", resizeSnow);
+  }
+  snowCanvas.style.display = "";
+  resizeSnow();
+  const count = Math.round(Math.min(140, Math.max(40, window.innerWidth / 10)));
+  flakes = Array.from({ length: count }, () => newFlake({}, true));
+  snowRaf = requestAnimationFrame(snowLoop);
+}
+function stopSnow() {
+  cancelAnimationFrame(snowRaf);
+  snowRaf = 0;
+  clearInterval(snowTimer);
+  if (snowCanvas) snowCanvas.style.display = "none";
+}
+function applyXmas() {
+  const on = xmasWanted();
+  document.body.classList.toggle("xmas", on);
+  $("xmasToggle").style.opacity = on ? "1" : "0.5";
+  $("xmasToggle").setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) startSnow(); else stopSnow();
+}
+$("xmasToggle").onclick = () => {
+  const next = !document.body.classList.contains("xmas");
+  try { localStorage.setItem("timprintsXmas", next ? "on" : "off"); } catch (_) {}
+  applyXmas();
 };
 
 // ---------------------------------------------------------------------
