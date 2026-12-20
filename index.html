@@ -69,6 +69,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 dialog{border:1px solid var(--line);border-radius:18px;padding:24px;background:var(--card);color:var(--text);width:min(380px,92vw);box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 4px}
+.size-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sublabel{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.check{display:flex;align-items:center;gap:8px;font-weight:600;margin:18px 0 8px;cursor:pointer}
+.check input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--blue)}
+.field-row{display:grid;grid-template-columns:1.4fr .9fr 1.4fr auto;gap:8px;align-items:center}
+.field-row .inline{justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:760px){.field-row{grid-template-columns:1fr}.field-row .inline{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -96,9 +103,18 @@ dialog h3{margin:0 0 4px}
         <label for="model" id="copy_modelLabel">Povezava do 3D-modela</label><input id="model" name="Povezava do modela" type="url" placeholder="https://..." required>
         <p class="notice" id="copy_modelLinks" style="margin:8px 0 0"></p>
         <p class="notice size-limit" id="copy_sizeLimit">Največja velikost modela: <strong>25 × 25 × 25 cm</strong>.</p>
+        <div id="sizeGroup">
+          <label id="copy_sizeTitle">Velikost modela (neobvezno)</label>
+          <div class="size-row">
+            <div><label class="sublabel" for="sizeW" id="copy_widthLabel">Širina (cm)</label><input id="sizeW" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div><label class="sublabel" for="sizeH" id="copy_heightLabel">Višina (cm)</label><input id="sizeH" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div><label class="sublabel" for="sizeD" id="copy_depthLabel">Debelina (cm)</label><input id="sizeD" type="number" min="0" step="any" inputmode="decimal"></div>
+          </div>
+        </div>
         <div class="inline">
           <div style="flex:1"><label for="quantity" id="copy_quantityLabel">Količina</label><input id="quantity" name="Količina" type="number" min="1" value="1" required></div>
         </div>
+        <div id="customFields"></div>
         <label for="notes" id="copy_notesLabel">Dodatne opombe <span class="muted">(neobvezno)</span></label><textarea id="notes" name="Opombe" placeholder="Npr. dimenzije, posebne želje ..."></textarea>
         <button class="primary submit" type="submit" id="submitBtn">Pošlji naročilo</button>
         <p class="notice" id="copy_submitNote">Po oddaji prejmem tvoje naročilo na e-mail in se ti oglasim glede podrobnosti.</p>
@@ -122,6 +138,13 @@ dialog h3{margin:0 0 4px}
     <section class="admin-section"><h3>Materiali</h3><div id="materialAdminList"></div><div class="inline" style="margin-top:13px"><input id="newMaterial" placeholder="Nov material (npr. ASA)"><button class="primary mini" id="addMaterial">Dodaj</button></div></section>
     <section class="admin-section"><h3>Dodaj barvo</h3><label for="colorMaterial">Material</label><select id="colorMaterial"></select><label for="newColorName">Ime barve</label><input id="newColorName" placeholder="Npr. Mat črna"><label for="newColorHex">Odtenek</label><input id="newColorHex" type="color" value="#222222" style="height:46px;padding:4px"><button class="primary" id="addColor" style="width:100%;margin-top:14px">Dodaj barvo</button><div id="colorAdminList" style="margin-top:14px"></div><div class="status" id="adminStatus" role="status"></div></section>
     <section class="admin-section" style="grid-column:1/-1"><h3>Naročila</h3><div id="ordersList" class="muted">Naročil še ni.</div></section>
+    <section class="admin-section" style="grid-column:1/-1">
+      <h3 style="margin-bottom:5px">Dodatna polja obrazca</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:13px">Dodaj svoja polja v obrazec za naročilo (npr. »Za kaj bo uporabljen model?«). Odgovori se shranijo ob naročilu in pridejo v e-mail.</p>
+      <div id="fieldsAdminList"></div>
+      <div class="copy-actions"><button class="secondary" id="addField" type="button">+ Dodaj polje</button><button class="primary" id="saveFields" type="button">Shrani polja</button></div>
+      <div class="status" id="fieldsStatus" role="status"></div>
+    </section>
     <section class="admin-section copy-editor" style="grid-column:1/-1">
       <div class="copy-editor-head">
         <div><h3 style="margin-bottom:5px">Besedila spletne strani</h3><p class="muted" style="margin:0;font-size:13px">Uredi naslove, opise, napise gumbov in ostalo besedilo, ki ga vidijo obiskovalci.</p></div>
@@ -171,6 +194,8 @@ const SUPABASE_AUTH = SUPABASE_BASE + "/auth/v1";
 // E-mail obvestilo o novem naročilu (Web3Forms). Ključ dobiš na https://web3forms.com (vpišeš svoj e-mail).
 // Ključ je javen po zasnovi. Če ostane prazen, se obvestila ne pošiljajo.
 const WEB3FORMS_KEY = "e7ab5d10-9ccd-439d-8cd2-0c04c79f0097";
+// Dokler je true, stran pod obrazcem pokaže, ali je e-mail obvestilo poslano (za testiranje). Nato nastavi na false.
+const DEBUG_MAIL = false;
 const POLL_MS = 30000; // kako pogosto javna stran preveri spremembe (zaloga barv, besedila ...)
 
 const $ = id => document.getElementById(id);
@@ -263,9 +288,12 @@ async function sb(table, method, payload, query = "", prefer = null) {
 // Za PATCH/DELETE/upsert: Supabase ob blokadi z RLS ne vrne napake, ampak prazen seznam.
 // Zato preverimo, da se je res spremenila vsaj ena vrstica.
 async function sendOrderEmail(o) {
-  if (!WEB3FORMS_KEY) return;
+  if (!WEB3FORMS_KEY) return { ok: false, msg: "ključ ni vpisan" };
   try {
     const link = safeUrl(o.model_name) || o.model_name;
+    const reserved = ["Ime", "Material", "Barve", "Količina", "Povezava do modela", "Opombe", "Oddano", "access_key", "subject", "from_name", "email", "name", "message"];
+    const extraFields = {};
+    (o.extra || []).forEach(e => { extraFields[reserved.includes(e.label) ? e.label + " (dodatno)" : e.label] = e.value; });
     const r = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -279,13 +307,19 @@ async function sendOrderEmail(o) {
         "Količina": String(o.quantity),
         "Povezava do modela": link,
         "Opombe": o.notes || "Brez opomb",
-        "Oddano": new Date().toLocaleString("sl-SI")
+        "Oddano": new Date().toLocaleString("sl-SI"),
+        ...extraFields
       })
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.success === false) console.error("E-mail obvestilo ni uspelo:", j.message || r.status);
+    if (!r.ok || j.success === false) {
+      console.error("E-mail obvestilo ni uspelo:", j.message || r.status);
+      return { ok: false, msg: (j.message || "napaka " + r.status) };
+    }
+    return { ok: true, msg: "" };
   } catch (err) {
     console.error("E-mail obvestilo ni uspelo:", err);
+    return { ok: false, msg: String((err && err.message) || err) };
   }
 }
 
@@ -300,7 +334,10 @@ async function sbChange(table, method, payload, query = "", prefer = "return=rep
 // ---------------------------------------------------------------------
 // Besedila spletne strani (shranjena v Supabase, tabela site_settings)
 // ---------------------------------------------------------------------
-const fmt = t => String(t ?? "").replace(/\{max\}/g, String(maxColors()));
+const fmt = t => String(t ?? "")
+  .replace(/\{max\}/g, String(maxColors()))
+  .replace(/\{unit\}/g, String(siteCopy.sizeUnit || "cm"))
+  .replace(/\{maxsize\}/g, String(siteCopy.maxSize || ""));
 function maxColors() {
   const n = parseInt(typeof siteCopy !== "undefined" && siteCopy ? siteCopy.maxColors : "", 10);
   return Math.min(20, Math.max(1, n || 4));
@@ -330,6 +367,14 @@ const DEFAULT_COPY = {
   modelLinksLabel: "Modele lahko najdeš na:",
   modelLinks: "MakerWorld | https://makerworld.com\nPrintables | https://www.printables.com\nThingiverse | https://www.thingiverse.com\nCults3D | https://cults3d.com",
   sizeLimit: "Največja velikost modela: 25 × 25 × 25 cm.",
+  sizeShow: "da",
+  sizeTitle: "Velikost modela (neobvezno)",
+  widthLabel: "Širina ({unit})",
+  heightLabel: "Višina ({unit})",
+  depthLabel: "Debelina ({unit})",
+  sizeUnit: "cm",
+  maxSize: "25",
+  sizeTooBig: "Največja dovoljena velikost je {maxsize} {unit} na vsako stran. Za večje modele napiši opombo in se dogovorimo.",
   quantityLabel: "Količina",
   notesLabel: "Dodatne opombe (neobvezno)",
   notesPlaceholder: "Npr. dimenzije, posebne želje ...",
@@ -378,6 +423,14 @@ const COPY_FIELDS = [
   ["modelLinksLabel", "Besedilo pred seznamom strani z modeli"],
   ["modelLinks", "Strani z modeli (ena na vrstico: Ime | https://povezava)", "full"],
   ["sizeLimit", "Obvestilo o največji velikosti modela", "full"],
+  ["sizeShow", "Prikaži polje za velikost (da / ne)"],
+  ["sizeTitle", "Naslov polja za velikost"],
+  ["widthLabel", "Oznaka širine ({unit} = enota mer)"],
+  ["heightLabel", "Oznaka višine"],
+  ["depthLabel", "Oznaka debeline"],
+  ["sizeUnit", "Enota mer"],
+  ["maxSize", "Največja velikost na stran (0 = brez omejitve)"],
+  ["sizeTooBig", "Opozorilo, če je model prevelik", "full"],
   ["quantityLabel", "Oznaka količine"],
   ["notesLabel", "Oznaka opomb"],
   ["notesPlaceholder", "Primer opomb"],
@@ -409,7 +462,8 @@ function applySiteCopy() {
     notesLabel: "copy_notesLabel", submitNote: "copy_submitNote",
     stepsTitle: "copy_stepsTitle", step1: "copy_step1", step2: "copy_step2",
     step3: "copy_step3", materialsTitle: "copy_materialsTitle",
-    customTitle: "copy_customTitle", customText: "copy_customText"
+    customTitle: "copy_customTitle", customText: "copy_customText",
+    sizeTitle: "copy_sizeTitle", widthLabel: "copy_widthLabel", heightLabel: "copy_heightLabel", depthLabel: "copy_depthLabel"
   };
   Object.entries(textTargets).forEach(([key, id]) => {
     const el = $(id); if (!el) return;
@@ -429,6 +483,7 @@ function applySiteCopy() {
   $("notes").placeholder = siteCopy.notesPlaceholder;
   $("noColors").textContent = siteCopy.noColors;
   $("copy_colorHint").textContent = fmt(siteCopy.colorHint);
+  $("sizeGroup").classList.toggle("hidden", String(siteCopy.sizeShow || "da").trim().toLowerCase() === "ne");
   if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
   renderColors();
 }
@@ -837,7 +892,8 @@ async function fetchOrdersFromSupabase() {
       url: o.model_name || o.model_url || "",
       notes: o.notes || "",
       date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI") : "",
-      status: o.status || "Novo"
+      status: o.status || "Novo",
+      extra: Array.isArray(o.extra) ? o.extra : []
     }));
     renderOrders();
   } catch (err) {
@@ -854,12 +910,27 @@ function renderOrders() {
     const model = link
       ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Odpri model</a>`
       : `Model: ${esc(o.url || "–")}`;
-    return `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · ${model}</p><p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><div class="inline" style="margin-top:9px;flex-wrap:wrap"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)" style="max-width:190px"><option ${status === "Novo" ? "selected" : ""}>Novo</option><option ${status === "V obdelavi" ? "selected" : ""}>V obdelavi</option><option ${status === "Končano" ? "selected" : ""}>Končano</option></select></div></div>`;
+    return `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · ${model}</p>${(o.extra || []).length ? `<p>${o.extra.map(e => esc(e.label) + ": " + esc(e.value)).join(" · ")}</p>` : ""}<p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><div class="inline" style="margin-top:9px;flex-wrap:wrap"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)" style="max-width:190px"><option ${status === "Novo" ? "selected" : ""}>Novo</option><option ${status === "V obdelavi" ? "selected" : ""}>V obdelavi</option><option ${status === "Končano" ? "selected" : ""}>Končano</option></select><button type="button" class="danger mini" onclick="deleteOrder('${esc(o.id)}')" style="margin-left:auto">Izbriši</button></div></div>`;
   }).join("") : '<p class="muted">Naročil še ni.</p>';
   $("ordersList").innerHTML = html;
   const dashboardOrders = $("dashboardOrders");
   if (dashboardOrders) dashboardOrders.innerHTML = html;
 }
+
+window.deleteOrder = async id => {
+  const o = data.orders.find(x => String(x.id) === String(id));
+  if (!o || !confirm(`Res izbrišem naročilo "${o.name}"? Tega ni mogoče razveljaviti.`)) return;
+  const el = $("dashboardStatus");
+  try {
+    await sbChange("orders", "DELETE", null, `?id=eq.${encodeURIComponent(id)}`);
+    data.orders = data.orders.filter(x => String(x.id) !== String(id));
+    renderOrders();
+    el.textContent = "Naročilo je izbrisano."; el.className = "status show ok";
+  } catch (err) {
+    el.textContent = "Brisanja ni bilo mogoče izvesti: " + err.message; el.className = "status show err";
+    alert("Brisanje ni uspelo: " + err.message);
+  }
+};
 
 window.updateOrderStatus = async (id, status) => {
   const el = $("dashboardStatus");
@@ -928,6 +999,8 @@ function showAdmin() {
   $("adminView").classList.remove("hidden");
   renderMaterialAdmin();
   renderOrders();
+  editFields = JSON.parse(JSON.stringify(customFields));
+  renderFieldsAdmin();
   renderCopyEditor();
   window.scrollTo(0, 0);
   syncFromSupabase();
@@ -956,6 +1029,193 @@ $("ordersOpen").onclick = e => {
 };
 
 // ---------------------------------------------------------------------
+// Dodatna polja obrazca (urejajo se v admin načinu, shranjena v site_settings)
+// ---------------------------------------------------------------------
+const FIELD_TYPES = [["text", "Besedilo"], ["number", "Število"], ["textarea", "Daljše besedilo"], ["select", "Izbira s seznama"], ["checkbox", "Potrditveno polje"]];
+let customFields = [];
+try { const c = JSON.parse(localStorage.getItem("timprintsFields")); if (Array.isArray(c)) customFields = c; } catch (_) {}
+let lastFieldsJson = JSON.stringify(customFields);
+let editFields = [];
+
+const optionsList = f => String(f.options || "").split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+const newFieldId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+function renderCustomFields() {
+  const box = $("customFields");
+  if (!box) return;
+  const old = {};
+  box.querySelectorAll("[data-fid]").forEach(el => { old[el.dataset.fid] = el.type === "checkbox" ? el.checked : el.value; });
+  box.replaceChildren();
+  customFields.forEach(f => {
+    const id = "cf_" + f.id;
+    let el;
+    if (f.type === "checkbox") {
+      const wrap = document.createElement("label");
+      wrap.className = "check";
+      el = document.createElement("input");
+      el.type = "checkbox";
+      el.id = id;
+      wrap.append(el, document.createTextNode(" " + f.label));
+      box.append(wrap);
+    } else {
+      const lab = document.createElement("label");
+      lab.htmlFor = id;
+      lab.textContent = f.label;
+      if (!f.required) {
+        const sp = document.createElement("span");
+        sp.className = "muted";
+        sp.textContent = " (neobvezno)";
+        lab.append(sp);
+      }
+      if (f.type === "textarea") el = document.createElement("textarea");
+      else if (f.type === "select") {
+        el = document.createElement("select");
+        el.add(new Option("— izberi —", ""));
+        optionsList(f).forEach(o => el.add(new Option(o, o)));
+      } else {
+        el = document.createElement("input");
+        el.type = f.type === "number" ? "number" : "text";
+        if (f.type === "number") el.step = "any"; else el.maxLength = 300;
+      }
+      el.id = id;
+      if (f.hint && f.type !== "select") el.placeholder = f.hint;
+      box.append(lab, el);
+    }
+    el.required = !!f.required;
+    el.dataset.fid = f.id;
+    if (old[f.id] !== undefined) { if (el.type === "checkbox") el.checked = !!old[f.id]; else el.value = old[f.id]; }
+  });
+}
+
+function collectExtra() {
+  const out = [];
+  [["sizeW", "widthLabel"], ["sizeH", "heightLabel"], ["sizeD", "depthLabel"]].forEach(([id, key]) => {
+    const v = $(id).value.trim();
+    if (v && !$("sizeGroup").classList.contains("hidden")) out.push({ label: fmt(siteCopy[key]), value: v });
+  });
+  customFields.forEach(f => {
+    const el = $("cf_" + f.id);
+    if (!el) return;
+    const v = el.type === "checkbox" ? (el.checked ? "Da" : "") : el.value.trim();
+    if (v) out.push({ label: f.label, value: v });
+  });
+  return out;
+}
+
+async function loadRemoteFields() {
+  try {
+    const rows = await sb("site_settings", "GET", null, "?select=value&key=eq.fields&limit=1");
+    const raw = rows[0] && rows[0].value;
+    if (!raw || raw === lastFieldsJson) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    customFields = parsed;
+    lastFieldsJson = raw;
+    try { localStorage.setItem("timprintsFields", raw); } catch (_) {}
+    renderCustomFields();
+  } catch (err) {
+    console.error("Dodatnih polj ni bilo mogoče naložiti:", err);
+  }
+}
+
+function fieldsStatus(msg, isErr) {
+  const el = $("fieldsStatus");
+  el.textContent = msg;
+  el.className = "status show " + (isErr ? "err" : "ok");
+}
+
+function renderFieldsAdmin() {
+  const box = $("fieldsAdminList");
+  box.replaceChildren();
+  if (!editFields.length) {
+    box.innerHTML = '<p class="muted">Dodatnih polj še ni.</p>';
+    return;
+  }
+  editFields.forEach((f, i) => {
+    const row = document.createElement("div");
+    row.className = "admin-row field-row";
+
+    const label = document.createElement("input");
+    label.value = f.label || "";
+    label.placeholder = "Ime polja (npr. Za kaj bo uporabljen?)";
+    label.oninput = () => { f.label = label.value; };
+
+    const type = document.createElement("select");
+    FIELD_TYPES.forEach(([v, name]) => type.add(new Option(name, v)));
+    type.value = f.type || "text";
+    type.onchange = () => { f.type = type.value; renderFieldsAdmin(); };
+
+    const third = document.createElement("input");
+    if (f.type === "select") {
+      third.placeholder = "Možnosti, ločene z vejico";
+      third.value = f.options || "";
+      third.oninput = () => { f.options = third.value; };
+    } else if (f.type === "checkbox") {
+      third.placeholder = "(ni potrebno)";
+      third.disabled = true;
+    } else {
+      third.placeholder = "Primer v polju (neobvezno)";
+      third.value = f.hint || "";
+      third.oninput = () => { f.hint = third.value; };
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "inline";
+    const sw = document.createElement("label");
+    sw.className = "switch";
+    const req = document.createElement("input");
+    req.type = "checkbox";
+    req.checked = !!f.required;
+    req.onchange = () => { f.required = req.checked; };
+    sw.append(req, document.createTextNode("Obvezno"));
+    const up = document.createElement("button");
+    up.type = "button"; up.className = "secondary mini"; up.textContent = "↑"; up.title = "Premakni više";
+    up.onclick = () => { if (i > 0) { [editFields[i - 1], editFields[i]] = [editFields[i], editFields[i - 1]]; renderFieldsAdmin(); } };
+    const down = document.createElement("button");
+    down.type = "button"; down.className = "secondary mini"; down.textContent = "↓"; down.title = "Premakni niže";
+    down.onclick = () => { if (i < editFields.length - 1) { [editFields[i + 1], editFields[i]] = [editFields[i], editFields[i + 1]]; renderFieldsAdmin(); } };
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "danger mini"; del.textContent = "Izbriši";
+    del.onclick = () => { editFields.splice(i, 1); renderFieldsAdmin(); };
+    actions.append(sw, up, down, del);
+
+    row.append(label, type, third, actions);
+    box.append(row);
+  });
+}
+
+$("addField").onclick = () => {
+  editFields.push({ id: newFieldId(), label: "", type: "text", required: false, hint: "", options: "" });
+  renderFieldsAdmin();
+  const inputs = $("fieldsAdminList").querySelectorAll(".field-row > input");
+  if (inputs.length) inputs[inputs.length - 2 >= 0 ? inputs.length - 2 : 0].focus();
+};
+
+$("saveFields").onclick = async () => {
+  const list = editFields.map(f => ({ ...f, label: String(f.label || "").trim() })).filter(f => f.label);
+  const bad = list.find(f => f.type === "select" && !optionsList(f).length);
+  if (bad) return fieldsStatus(`Polje »${bad.label}« potrebuje vsaj eno možnost (ločene z vejico).`, true);
+  const btn = $("saveFields");
+  btn.disabled = true;
+  try {
+    const json = JSON.stringify(list);
+    await sbChange("site_settings", "POST", { key: "fields", value: json, updated_at: new Date().toISOString() },
+      "?on_conflict=key", "resolution=merge-duplicates,return=representation");
+    customFields = list;
+    lastFieldsJson = json;
+    try { localStorage.setItem("timprintsFields", json); } catch (_) {}
+    editFields = JSON.parse(json);
+    renderCustomFields();
+    renderFieldsAdmin();
+    fieldsStatus("Polja so shranjena in vidna na vseh napravah.", false);
+  } catch (err) {
+    fieldsStatus("Polj ni bilo mogoče shraniti: " + err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------------------------------------------------------------------
 // Oddaja naročila
 // ---------------------------------------------------------------------
 $("orderForm").onsubmit = async e => {
@@ -963,6 +1223,9 @@ $("orderForm").onsubmit = async e => {
   const m = data.materials[selectedMaterial];
   const chosen = (m?.colors || []).filter(c => c.available !== false && selectedColors.includes(c.name)).slice(0, maxColors());
   if (!m || !chosen.length) return alert(fmt(siteCopy.noColorSelected));
+  const maxS = parseFloat(siteCopy.maxSize) || 0;
+  if (maxS && ["sizeW", "sizeH", "sizeD"].some(id => parseFloat($(id).value) > maxS)) return alert(fmt(siteCopy.sizeTooBig));
+  const extra = collectExtra();
   const status = $("formStatus"), btn = $("submitBtn");
   btn.disabled = true;
   btn.textContent = siteCopy.sendingText || "Pošiljam ...";
@@ -976,10 +1239,13 @@ $("orderForm").onsubmit = async e => {
       color_name: chosen.map(c => c.name).join(", "),
       quantity: Number($("quantity").value) || 1,
       notes: $("notes").value.trim(),
+      extra: extra.length ? extra : null,
       status: "Novo"
     };
     await sb("orders", "POST", orderPayload, "", "return=minimal");
-    sendOrderEmail(orderPayload); // ne čakamo; napaka pri e-mailu ne vpliva na oddajo
+    sendOrderEmail(orderPayload).then(res => { // ne čakamo; napaka pri e-mailu ne vpliva na oddajo
+      if (DEBUG_MAIL) status.textContent += res.ok ? " (E-mail obvestilo poslano.)" : " (E-mail obvestilo NI poslano: " + res.msg + ")";
+    });
     status.className = "status show ok";
     status.textContent = siteCopy.successMsg;
     e.target.reset();
@@ -998,7 +1264,7 @@ $("orderForm").onsubmit = async e => {
 // ---------------------------------------------------------------------
 function renderCopyEditor() {
   $("copyFields").innerHTML = COPY_FIELDS.map(([key, label, wide]) => {
-    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo", "colorHint", "colorLimitMsg", "noColorSelected", "successMsg", "modelLinks"].includes(key);
+    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo", "colorHint", "colorLimitMsg", "noColorSelected", "successMsg", "modelLinks", "sizeTooBig"].includes(key);
     return `<div class="copy-field ${wide === "full" ? "full" : ""}"><label for="copyedit_${key}">${esc(label)}</label>${multi ? `<textarea id="copyedit_${key}">${esc(siteCopy[key])}</textarea>${key === "modelLinks" ? "" : `<button type="button" class="bullet-insert" data-bullet-for="copyedit_${key}">• Dodaj alinejo</button>`}` : `<input id="copyedit_${key}" value="${esc(siteCopy[key])}">${key === "footer" ? `<button type="button" class="bullet-insert" data-separator-for="copyedit_footer">• Vstavi ločilo</button>` : ""}`}</div>`;
   }).join("");
   document.querySelectorAll("[data-separator-for]").forEach(button => {
@@ -1074,15 +1340,18 @@ $("themeToggle").onclick = () => {
 // Zagon + samodejno osveževanje (da druge naprave vidijo spremembe)
 // ---------------------------------------------------------------------
 applySiteCopy();
+renderCustomFields();
 renderMaterials();
 refreshAuthUi();
 syncFromSupabase();
 loadRemoteCopy();
+loadRemoteFields();
 
 function refreshPublic() {
   if (document.hidden || adminVisible()) return;
   syncFromSupabase();
   loadRemoteCopy();
+  loadRemoteFields();
 }
 setInterval(refreshPublic, POLL_MS);
 document.addEventListener("visibilitychange", refreshPublic);
