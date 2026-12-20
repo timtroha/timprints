@@ -130,7 +130,7 @@ dialog h3{margin:0 0 4px}
     <section class="admin-section" style="grid-column:1/-1"><h3>Račun</h3><p class="muted" id="adminWho" style="margin:0 0 12px;font-size:13px"></p><button class="secondary" id="logoutBtn" type="button">Odjava</button><p class="notice">Materiali, barve, zaloga, besedila in statusi naročil se shranjujejo v Supabase in so vidni na vseh napravah. Prijava poteka prek Supabase Auth.</p></section>
   </div>
 </section>
-<section id="quickDashboard" class="admin-wrap" style="padding-top:10px;padding-bottom:24px">
+<section id="quickDashboard" class="admin-wrap hidden" style="padding-top:10px;padding-bottom:24px">
   <div class="admin-section">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><h3 style="margin:0 0 5px">Moja naročila</h3><p class="muted" style="margin:0;font-size:13px">Zasebni pregled naročil za TimPrints.</p></div>
@@ -152,7 +152,7 @@ dialog h3{margin:0 0 4px}
     <div class="copy-actions"><button type="button" class="secondary" id="loginCancel">Prekliči</button><button class="primary" type="submit" id="loginSubmit">Prijava</button></div>
   </form>
 </dialog>
-<footer class="site-footer"><span id="copy_footer">timprints.si · 3D tisk po naročilu</span><a href="#" id="adminOpen" class="footer-admin">Admin</a></footer>
+<footer class="site-footer"><span id="copy_footer">timprints.si · 3D tisk po naročilu</span><a href="#" id="ordersOpen" class="footer-admin">Moja naročila</a><a href="#" id="adminOpen" class="footer-admin">Admin</a></footer>
 <script>
 // =====================================================================
 // TimPrints – Supabase povezava
@@ -371,9 +371,11 @@ function applySiteCopy() {
 function renderFooterCopy() {
   const footer = $("copy_footer");
   const admin = $("adminOpen");
-  if (!footer || !admin) return;
+  const orders = $("ordersOpen");
+  if (!footer || !admin || !orders) return;
   const raw = String(siteCopy.footer ?? "").replace(/\s*•\s*/g, " • ").trim();
   const parts = raw.split("•").map(part => part.trim()).filter(Boolean);
+  if (parts.findIndex(part => part.toLowerCase() === "moja naročila") < 0) parts.push("Moja naročila");
   if (parts.findIndex(part => part.toLowerCase() === "admin") < 0) parts.push("Admin");
   footer.replaceChildren();
   parts.forEach((part, index) => {
@@ -384,6 +386,7 @@ function renderFooterCopy() {
       footer.appendChild(separator);
     }
     if (part.toLowerCase() === "admin") footer.appendChild(admin);
+    else if (part.toLowerCase() === "moja naročila") footer.appendChild(orders);
     else {
       const text = document.createElement("span");
       text.textContent = part;
@@ -809,6 +812,7 @@ function refreshAuthUi() {
   $("dashboardLoginBtn").textContent = on ? "Odjavi se" : "Prijava";
   $("adminWho").textContent = on ? "Prijavljen kot " + (session.email || "admin") + "." : "Nisi prijavljen.";
   if (on) fetchOrdersFromSupabase();
+  else $("quickDashboard").classList.add("hidden");
 }
 
 function showPublic() {
@@ -839,6 +843,15 @@ $("dashboardLoginBtn").onclick = () => {
   else openLogin();
 };
 $("dashboardRefresh").onclick = fetchOrdersFromSupabase;
+$("ordersOpen").onclick = e => {
+  e.preventDefault();
+  const open = () => {
+    $("quickDashboard").classList.remove("hidden");
+    $("quickDashboard").scrollIntoView({ behavior: "smooth" });
+    fetchOrdersFromSupabase();
+  };
+  if (isAdmin()) open(); else openLogin(open);
+};
 
 // ---------------------------------------------------------------------
 // Oddaja naročila
