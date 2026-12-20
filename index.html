@@ -176,9 +176,9 @@ async function supabaseGetFlexible(table, queries) {
 
 const DEFAULT_DATA = {
   materials: [
-    { id: null, name: "PLA", desc: "Za vsakodnevne modele", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Bela", hex: "#eeeeee" }, { id: null, name: "Rdeča", hex: "#d83b3b" }, { id: null, name: "Modra", hex: "#3478c8" }, { id: null, name: "Zelena", hex: "#3a9a62" }] },
-    { id: null, name: "PETG", desc: "Trpežen in praktičen", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Prozorna", hex: "#c9dce8" }, { id: null, name: "Bela", hex: "#eeeeee" }] },
-    { id: null, name: "TPU", desc: "Prožen in upogljiv", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Rdeča", hex: "#d83b3b" }] }
+    { id: null, name: "PLA", desc: "Enostaven za tiskanje, primeren za večino modelov.", colors: [] },
+    { id: null, name: "PETG", desc: "Trpežnejši in odpornejši material.", colors: [] },
+    { id: null, name: "TPU", desc: "Prožen in elastičen material.", colors: [] }
   ],
   orders: []
 };
@@ -198,7 +198,7 @@ function cloneDefaultMaterials() {
       id: m.id ?? null,
       name: m.name,
       desc: m.desc || "",
-      colors: (m.colors || []).map(c => ({ id: c.id ?? null, name: c.name, hex: safeHex(c.hex) }))
+      colors: (m.colors || []).map(c => ({ id: c.id ?? null, name: c.name, hex: safeHex(c.hex), available: c.available !== false }))
     })),
     orders: []
   };
@@ -218,6 +218,7 @@ function normalizeMaterials(materialsList) {
         id: raw.id ?? null,
         name,
         desc,
+        sortOrder: raw.sort_order ?? null,
         colors: deduplicateColors(rawColors)
       });
     } else {
@@ -232,12 +233,13 @@ function normalizeMaterials(materialsList) {
 function deduplicateColors(colorsList) {
   const seen = new Map();
   for (const c of colorsList || []) {
-    const name = String(c.name || "").trim();
+    const name = String(c.color_name ?? c.name ?? "").trim();
     if (!name) continue;
     const key = name.toLowerCase();
-    const hex = safeHex(c.hex ?? c.hex_code ?? c.color_hex ?? "#888888");
+    const hex = safeHex(c.color_hex ?? c.hex ?? "#888888");
+    const available = c.available !== false;
     if (!seen.has(key)) {
-      seen.set(key, { id: c.id ?? null, name, hex });
+      seen.set(key, { id: c.id ?? null, name, hex, available });
     } else if (seen.get(key).id == null && c.id != null) {
       seen.get(key).id = c.id;
     }
@@ -282,10 +284,11 @@ function renderMaterials() {
 
 function renderColors() {
   const m = data.materials[selectedMaterial];
+  const visibleColors = (m?.colors || []).filter(c => c.available !== false);
   $("colors").innerHTML = "";
-  $("noColors").classList.toggle("hidden", !!(m && m.colors.length));
+  $("noColors").classList.toggle("hidden", visibleColors.length > 0);
   if (!m) return;
-  m.colors.forEach((c, i) => {
+  visibleColors.forEach((c, i) => {
     const b = document.createElement("button");
     b.type = "button";
     const active = selectedColors.includes(i);
@@ -304,18 +307,19 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function safeHex(s) {
-  return /^#[0-9a-f]{6}$/i.test(String(s || "").trim()) ? String(s).trim() : "#888888";
+  return /^#[0-9a-f]{6}$/i.test(String(s || "").trim()) ? String(s).trim().toUpperCase() : "#888888";
 }
 
 function getColorMaterialId(c) {
-  return c?.material_id ?? c?.materials_id ?? c?.materialId ?? null;
+  return c?.material_id ?? null;
 }
 
 async function fetchMaterialsAndColorsFromSupabase() {
   if (!supabaseReady()) return { ok: false, reason: "Supabase ni nastavljen." };
 
   const matRes = await supabaseGetFlexible("materials", [
-    "?select=*&order=id.asc",
+    "?select=id,name,description,active,sort_order&active=eq.true&order=sort_order.asc,id.asc",
+    "?select=id,name,description,active,sort_order&order=id.asc",
     "?select=*"
   ]);
   if (!matRes.rows) {
@@ -326,7 +330,7 @@ async function fetchMaterialsAndColorsFromSupabase() {
   }
 
   const colRes = await supabaseGetFlexible("material_colors", [
-    "?select=*&order=id.asc",
+    "?select=id,material_id,color_name,color_hex,available&order=id.asc",
     "?select=*"
   ]);
   const colorsRows = Array.isArray(colRes.rows) ? colRes.rows : null;
@@ -334,32 +338,31 @@ async function fetchMaterialsAndColorsFromSupabase() {
 
   const normalized = matRes.rows.map(m => {
     const matIdStr = m.id != null ? String(m.id) : "";
-    const embedded = Array.isArray(m.material_colors) ? m.material_colors : [];
     const matched = colorsRows
       ? colorsRows.filter(c => {
           const cid = getColorMaterialId(c);
           return cid != null && matIdStr !== "" && String(cid) === matIdStr;
         })
       : [];
-    const combined = colorsRows ? matched : embedded;
 
-    // Preserve cached colors for this material if material_colors SELECT failed (e.g., RLS)
     const cachedMat = data.materials.find(
       item => (item.id != null && String(item.id) === matIdStr) ||
               item.name.toLowerCase() === String(m.name || "").trim().toLowerCase()
     );
     const finalColors = colorsRows
-      ? deduplicateColors(combined.map(c => ({
+      ? deduplicateColors(matched.map(c => ({
           id: c.id,
-          name: c.name,
-          hex: c.hex ?? c.hex_code ?? c.color_hex ?? "#888888"
+          color_name: c.color_name,
+          color_hex: c.color_hex,
+          available: c.available !== false
         })))
       : (cachedMat?.colors || []);
 
     return {
       id: m.id,
       name: String(m.name || "").trim(),
-      desc: m.description ?? m.desc ?? cachedMat?.desc ?? "",
+      desc: m.description ?? cachedMat?.desc ?? "",
+      sortOrder: m.sort_order ?? null,
       colors: finalColors
     };
   }).filter(m => m.name);
@@ -394,7 +397,8 @@ async function ensureMaterialInSupabase(materialObj) {
   }
   const inserted = await supabaseRequest("materials", "POST", {
     name: materialObj.name,
-    description: materialObj.desc || ""
+    description: materialObj.desc || "",
+    active: true
   });
   const id = Array.isArray(inserted) && inserted[0]?.id != null ? inserted[0].id : null;
   materialObj.id = id;
@@ -429,11 +433,11 @@ async function fetchOrdersFromSupabase() {
   if (Array.isArray(res.rows)) {
     data.orders = res.rows.map(o => ({
       id: o.id,
-      name: o.customer_name || o.name || "Neznano",
-      material: o.material_name || "",
-      colors: o.color_name ? [o.color_name] : [],
+      name: o.customer_name || "Neznano",
+      material_id: o.material_id ?? null,
+      color_id: o.color_id ?? null,
       qty: o.quantity || 1,
-      url: o.model_name || o.model_url || "",
+      url: o.model_name || "",
       notes: o.notes || "",
       date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI") : "",
       status: o.status || "Novo"
@@ -530,9 +534,10 @@ window.deleteColor = async (i, j) => {
 };
 
 function renderOrders() {
-  $("ordersList").innerHTML = data.orders.length ? data.orders.map(o =>
-    `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · <a href="${esc(o.url)}" target="_blank" rel="noopener">Odpri model</a></p><p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><p>Status: <b>${esc(o.status || "Novo")}</b></p></div>`
-  ).join("") : '<p class="muted">Naročil še ni.</p>';
+  $("ordersList").innerHTML = data.orders.length ? data.orders.map(o => {
+    const matName = data.materials.find(m => String(m.id) === String(o.material_id))?.name || "";
+    return `<div class="order"><b>${esc(o.name)}</b>${matName ? ` · ${esc(matName)}` : ""}<p>Količina: ${esc(o.qty)} · <a href="${esc(o.url)}" target="_blank" rel="noopener">Odpri model</a></p><p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><p>Status: <b>${esc(o.status || "Novo")}</b></p></div>`;
+  }).join("") : '<p class="muted">Naročil še ni.</p>';
 }
 
 $("colorMaterial").addEventListener("change", renderColorAdmin);
@@ -547,7 +552,7 @@ $("addMaterial").onclick = async () => {
   btn.disabled = true;
   try {
     if (supabaseReady()) {
-      await supabaseRequest("materials", "POST", { name: n, description: "" });
+      await supabaseRequest("materials", "POST", { name: n, description: "", active: true });
       $("newMaterial").value = "";
       await syncFromSupabase(false);
       setAdminStatus(`Material "${n}" je dodan v Supabase.`);
@@ -591,7 +596,7 @@ $("addColor").onclick = async () => {
       "material_colors",
       "GET",
       null,
-      `?select=id,name&material_id=eq.${encodeURIComponent(materialId)}&name=ilike.${encodeURIComponent(n)}&limit=1`
+      `?select=id,color_name&material_id=eq.${encodeURIComponent(materialId)}&color_name=ilike.${encodeURIComponent(n)}&limit=1`
     );
     if (Array.isArray(existingColors) && existingColors.length > 0) {
       await syncFromSupabase(true);
@@ -601,8 +606,9 @@ $("addColor").onclick = async () => {
 
     await supabaseRequest("material_colors", "POST", {
       material_id: materialId,
-      name: n,
-      hex: h
+      color_name: n,
+      color_hex: h,
+      available: true
     });
 
     $("newColorName").value = "";
@@ -651,7 +657,8 @@ $("savePass").onclick = () => {
 $("orderForm").onsubmit = async e => {
   e.preventDefault();
   const m = data.materials[selectedMaterial];
-  const selectedColorObjs = (m?.colors || []).filter((c, i) => selectedColors.includes(i));
+  const visibleColors = (m?.colors || []).filter(c => c.available !== false);
+  const selectedColorObjs = visibleColors.filter((c, i) => selectedColors.includes(i));
   const selectedColorNames = selectedColorObjs.map(c => c.name);
   if (!m || !selectedColorNames.length) return alert("Izberi vsaj eno barvo.");
   const status = $("formStatus"), btn = $("submitBtn");
