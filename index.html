@@ -63,6 +63,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 .switch{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer}
 .switch input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--blue)}
 .admin-row.off{opacity:.75}
+.color-option.limit{opacity:.55}
+.status.warn{background:#fff6e0;color:#7a5200}
+:root[data-theme="dark"] .status.warn{background:#3d3217;color:#ffd98a}
 dialog{border:1px solid var(--line);border-radius:18px;padding:24px;background:var(--card);color:var(--text);width:min(380px,92vw);box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{margin:0 0 4px}
@@ -89,7 +92,7 @@ dialog h3{margin:0 0 4px}
           <span class="color-option"><span class="swatch" style="background:#d83b3b"></span>Rdeča</span>
           <span class="color-option"><span class="swatch" style="background:#3478c8"></span>Modra</span>
           <span class="color-option"><span class="swatch" style="background:#3a9a62"></span>Zelena</span>
-        </div><div id="noColors" class="notice hidden">Za ta material trenutno ni dodanih barv.</div>
+        </div><div id="noColors" class="notice hidden">Za ta material trenutno ni dodanih barv.</div><p class="notice" id="copy_colorHint"></p><div class="status" id="colorLimitMsg" role="status" style="margin-top:8px"></div>
         <label for="model" id="copy_modelLabel">Povezava do 3D-modela</label><input id="model" name="Povezava do modela" type="url" placeholder="https://..." required>
         <p class="notice size-limit" id="copy_sizeLimit">Največja velikost modela: <strong>25 × 25 × 25 cm</strong>.</p>
         <div class="inline">
@@ -164,6 +167,9 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xwac4buHavtvu3AKf-Mw7g_Vxo3kvWe
 const SUPABASE_BASE = SUPABASE_URL.replace(/\/+$/, "");
 const SUPABASE_REST = SUPABASE_BASE + "/rest/v1";
 const SUPABASE_AUTH = SUPABASE_BASE + "/auth/v1";
+// E-mail obvestilo o novem naročilu (Web3Forms). Ključ dobiš na https://web3forms.com (vpišeš svoj e-mail).
+// Ključ je javen po zasnovi. Če ostane prazen, se obvestila ne pošiljajo.
+const WEB3FORMS_KEY = "e7ab5d10-9ccd-439d-8cd2-0c04c79f0097";
 const POLL_MS = 30000; // kako pogosto javna stran preveri spremembe (zaloga barv, besedila ...)
 
 const $ = id => document.getElementById(id);
@@ -255,6 +261,33 @@ async function sb(table, method, payload, query = "", prefer = null) {
 
 // Za PATCH/DELETE/upsert: Supabase ob blokadi z RLS ne vrne napake, ampak prazen seznam.
 // Zato preverimo, da se je res spremenila vsaj ena vrstica.
+async function sendOrderEmail(o) {
+  if (!WEB3FORMS_KEY) return;
+  try {
+    const link = safeUrl(o.model_name) || o.model_name;
+    const r = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: `Novo naročilo: ${o.customer_name} (${o.material_name})`,
+        from_name: "TimPrints",
+        "Ime": o.customer_name,
+        "Material": o.material_name,
+        "Barve": o.color_name,
+        "Količina": String(o.quantity),
+        "Povezava do modela": link,
+        "Opombe": o.notes || "Brez opomb",
+        "Oddano": new Date().toLocaleString("sl-SI")
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.success === false) console.error("E-mail obvestilo ni uspelo:", j.message || r.status);
+  } catch (err) {
+    console.error("E-mail obvestilo ni uspelo:", err);
+  }
+}
+
 async function sbChange(table, method, payload, query = "", prefer = "return=representation") {
   const rows = await sb(table, method, payload, query, prefer);
   if (!Array.isArray(rows) || !rows.length) {
@@ -266,6 +299,12 @@ async function sbChange(table, method, payload, query = "", prefer = "return=rep
 // ---------------------------------------------------------------------
 // Besedila spletne strani (shranjena v Supabase, tabela site_settings)
 // ---------------------------------------------------------------------
+const fmt = t => String(t ?? "").replace(/\{max\}/g, String(maxColors()));
+function maxColors() {
+  const n = parseInt(typeof siteCopy !== "undefined" && siteCopy ? siteCopy.maxColors : "", 10);
+  return Math.min(20, Math.max(1, n || 4));
+}
+
 const DEFAULT_COPY = {
   heroEyebrow: "3D tisk po naročilu",
   heroTitle: "Tvoja ideja.\nNaš 3D tisk.",
@@ -275,7 +314,16 @@ const DEFAULT_COPY = {
   nameLabel: "Tvoje ime",
   namePlaceholder: "Npr. Tim",
   materialLabel: "Material",
-  colorLabel: "Barve (izberi lahko več)",
+  colorLabel: "Barve (izberi do {max})",
+  maxColors: "4",
+  colorHint: "Izbereš lahko največ {max} barv. Če želiš več barv, barvo po meri ali določeno barvo na določenem delu modela, to napiši v opombe.",
+  colorLimitMsg: "Izbral si največ {max} barv. Za več barv, barvo po meri ali posebno razporeditev barv napiši v opombe.",
+  outOfStockLabel: "ni na zalogi",
+  noColorSelected: "Izberi vsaj eno barvo.",
+  sendingText: "Pošiljam ...",
+  successMsg: "Naročilo je uspešno poslano! Hvala.",
+  loadingMaterials: "Nalaganje materialov ...",
+  noMaterials: "Materialov trenutno ni.",
   modelLabel: "Povezava do 3D-modela",
   modelPlaceholder: "https://...",
   sizeLimit: "Največja velikost modela: 25 × 25 × 25 cm.",
@@ -312,7 +360,16 @@ const COPY_FIELDS = [
   ["nameLabel", "Oznaka imena"],
   ["namePlaceholder", "Primer v polju za ime"],
   ["materialLabel", "Oznaka materiala"],
-  ["colorLabel", "Oznaka barve"],
+  ["colorLabel", "Oznaka barve (z {max} se vstavi največje število barv)"],
+  ["maxColors", "Največje število barv, ki jih lahko stranka izbere"],
+  ["colorHint", "Obvestilo pod barvami", "full"],
+  ["colorLimitMsg", "Obvestilo, ko je izbranih največ barv", "full"],
+  ["outOfStockLabel", "Napis pri razprodani barvi"],
+  ["noColorSelected", "Opozorilo, če ni izbrana nobena barva", "full"],
+  ["sendingText", "Besedilo gumba med pošiljanjem"],
+  ["successMsg", "Sporočilo po uspešni oddaji naročila", "full"],
+  ["loadingMaterials", "Napis med nalaganjem materialov"],
+  ["noMaterials", "Napis, ko ni materialov"],
   ["modelLabel", "Oznaka povezave do modela"],
   ["modelPlaceholder", "Primer povezave"],
   ["sizeLimit", "Obvestilo o največji velikosti modela", "full"],
@@ -356,7 +413,7 @@ function applySiteCopy() {
     else if (key === "notesLabel") {
       const raw = siteCopy[key].replace(/\s*\(neobvezno\)\s*/i, "").trim();
       el.innerHTML = esc(raw) + ' <span class="muted">(' + esc("neobvezno") + ')</span>';
-    } else el.textContent = siteCopy[key];
+    } else el.textContent = fmt(siteCopy[key]);
   });
   renderFooterCopy();
   const materialsInfo = $("copy_materialsInfo");
@@ -365,7 +422,9 @@ function applySiteCopy() {
   $("model").placeholder = siteCopy.modelPlaceholder;
   $("notes").placeholder = siteCopy.notesPlaceholder;
   $("noColors").textContent = siteCopy.noColors;
+  $("copy_colorHint").textContent = fmt(siteCopy.colorHint);
   if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
+  renderColors();
 }
 
 function renderFooterCopy() {
@@ -551,7 +610,7 @@ function renderMaterials() {
   const box = $("materials");
   box.innerHTML = "";
   if (!data.materials.length) {
-    box.innerHTML = `<p class="notice" style="grid-column:1/-1;margin:0">${materialsLoaded ? "Materialov trenutno ni." : "Nalaganje materialov ..."}</p>`;
+    box.innerHTML = `<p class="notice" style="grid-column:1/-1;margin:0">${esc(materialsLoaded ? siteCopy.noMaterials : siteCopy.loadingMaterials)}</p>`;
     selectedMaterial = 0;
     renderColors();
     return;
@@ -575,21 +634,33 @@ function renderMaterials() {
 function renderColors() {
   const m = data.materials[selectedMaterial];
   const box = $("colors");
+  const max = maxColors();
+  if (selectedColors.length > max) selectedColors = selectedColors.slice(0, max);
+  const limitReached = selectedColors.length >= max;
   box.innerHTML = "";
   $("noColors").classList.toggle("hidden", !m || m.colors.length > 0);
+  $("copy_colorHint").classList.toggle("hidden", !m || !m.colors.length);
+  const msg = $("colorLimitMsg");
+  if (limitReached && m && m.colors.length) {
+    msg.textContent = fmt(siteCopy.colorLimitMsg);
+    msg.className = "status show warn";
+  } else msg.className = "status";
   if (!m) return;
   m.colors.forEach(c => {
     const out = c.available === false;
     const active = !out && selectedColors.includes(c.name);
+    const blocked = limitReached && !active && !out;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "color-option" + (active ? " active" : "") + (out ? " out" : "");
+    b.className = "color-option" + (active ? " active" : "") + (out ? " out" : "") + (blocked ? " limit" : "");
     b.disabled = out;
-    b.title = out ? "Ni na zalogi" : "";
-    b.innerHTML = `<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}${out ? ' <small class="muted">· ni na zalogi</small>' : ""}`;
+    b.title = out ? siteCopy.outOfStockLabel : "";
+    b.innerHTML = `<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}${out ? ` <small class="muted">· ${esc(siteCopy.outOfStockLabel)}</small>` : ""}`;
     b.setAttribute("aria-pressed", active ? "true" : "false");
     b.onclick = () => {
-      selectedColors = active ? selectedColors.filter(x => x !== c.name) : [...selectedColors, c.name];
+      if (active) selectedColors = selectedColors.filter(x => x !== c.name);
+      else if (limitReached) return; // obvestilo je že prikazano
+      else selectedColors = [...selectedColors, c.name];
       renderColors();
     };
     box.append(b);
@@ -859,11 +930,11 @@ $("ordersOpen").onclick = e => {
 $("orderForm").onsubmit = async e => {
   e.preventDefault();
   const m = data.materials[selectedMaterial];
-  const chosen = (m?.colors || []).filter(c => c.available !== false && selectedColors.includes(c.name));
-  if (!m || !chosen.length) return alert("Izberi vsaj eno barvo.");
+  const chosen = (m?.colors || []).filter(c => c.available !== false && selectedColors.includes(c.name)).slice(0, maxColors());
+  if (!m || !chosen.length) return alert(fmt(siteCopy.noColorSelected));
   const status = $("formStatus"), btn = $("submitBtn");
   btn.disabled = true;
-  btn.textContent = "Pošiljam ...";
+  btn.textContent = siteCopy.sendingText || "Pošiljam ...";
   try {
     const orderPayload = {
       customer_name: $("customer").value.trim(),
@@ -877,8 +948,9 @@ $("orderForm").onsubmit = async e => {
       status: "Novo"
     };
     await sb("orders", "POST", orderPayload, "", "return=minimal");
+    sendOrderEmail(orderPayload); // ne čakamo; napaka pri e-mailu ne vpliva na oddajo
     status.className = "status show ok";
-    status.textContent = "Naročilo je uspešno poslano! Hvala.";
+    status.textContent = siteCopy.successMsg;
     e.target.reset();
     selectedColors = [];
     renderMaterials();
@@ -895,7 +967,7 @@ $("orderForm").onsubmit = async e => {
 // ---------------------------------------------------------------------
 function renderCopyEditor() {
   $("copyFields").innerHTML = COPY_FIELDS.map(([key, label, wide]) => {
-    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo"].includes(key);
+    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo", "colorHint", "colorLimitMsg", "noColorSelected", "successMsg"].includes(key);
     return `<div class="copy-field ${wide === "full" ? "full" : ""}"><label for="copyedit_${key}">${esc(label)}</label>${multi ? `<textarea id="copyedit_${key}">${esc(siteCopy[key])}</textarea><button type="button" class="bullet-insert" data-bullet-for="copyedit_${key}">• Dodaj alinejo</button>` : `<input id="copyedit_${key}" value="${esc(siteCopy[key])}">${key === "footer" ? `<button type="button" class="bullet-insert" data-separator-for="copyedit_footer">• Vstavi ločilo</button>` : ""}`}</div>`;
   }).join("");
   document.querySelectorAll("[data-separator-for]").forEach(button => {
@@ -929,6 +1001,7 @@ function renderCopyEditor() {
 $("saveCopy").onclick = async () => {
   const next = { ...siteCopy };
   COPY_FIELDS.forEach(([key]) => { const field = $("copyedit_" + key); if (field) next[key] = field.value; });
+  next.maxColors = String(Math.min(20, Math.max(1, parseInt(next.maxColors, 10) || 4)));
   const btn = $("saveCopy");
   btn.disabled = true;
   try {
