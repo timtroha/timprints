@@ -118,7 +118,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
       <div class="copy-actions"><button class="secondary" id="resetCopy" type="button">Ponastavi besedila</button><button class="primary" id="saveCopy" type="button">Shrani spremembe</button></div>
       <p class="notice">Spremembe se shranijo v tem brskalniku in se prikažejo na javnem obrazcu po vrnitvi na stran.</p>
     </section>
-    <section class="admin-section" style="grid-column:1/-1"><h3>Nastavitve</h3><label for="adminPass">Spremeni lokalno admin geslo</label><div class="inline"><input id="adminPass" type="password" placeholder="Novo geslo"><button class="secondary" id="savePass">Shrani</button></div><p class="notice">Materiali, barve in naročila se sinhronizirajo s Supabase podatkovno bazo. Lokalni predpomnilnik služi le kot rezerva ob nedosegljivi povezavi.</p></section>
+    <section class="admin-section" style="grid-column:1/-1"><h3>Nastavitve</h3><p class="notice">Admin uporablja Supabase prijavo. Materiali, barve in naročila se sinhronizirajo s Supabase podatkovno bazo. Za spreminjanje podatkov morajo biti nastavljeni tudi ustrezni RLS pravilniki.</p></section>
   </div>
 </section>
 <section id="quickDashboard" class="admin-wrap" style="padding-top:10px;padding-bottom:24px">
@@ -128,9 +128,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
       <button class="secondary mini" id="dashboardLoginBtn" type="button">Prijava</button>
     </div>
     <div id="dashboardLogin" class="hidden" style="max-width:420px;margin-top:14px">
-      <label for="dashboardPassword">Admin geslo</label>
-      <div class="inline"><input id="dashboardPassword" type="password" placeholder="Vnesi geslo"><button class="primary mini" id="dashboardUnlock" type="button">Odpri</button></div>
-      <p class="notice">Pregled se odpre po vnosu lokalnega admin gesla.</p>
+      <label for="dashboardEmail">E-pošta</label><input id="dashboardEmail" type="email" autocomplete="username" placeholder="tvoj Supabase e-mail">
+      <label for="dashboardPassword">Supabase geslo</label>
+      <div class="inline"><input id="dashboardPassword" type="password" autocomplete="current-password" placeholder="Vnesi geslo"><button class="primary mini" id="dashboardUnlock" type="button">Prijava</button></div>
+      <p class="notice">Prijava uporablja tvoj Supabase račun. Geslo se ne shranjuje v spletni strani.</p>
     </div>
     <div id="dashboardContent" class="hidden" style="margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>Pregled naročil</b><button class="secondary mini" id="dashboardRefresh" type="button">Osveži</button></div>
@@ -151,6 +152,28 @@ const supabaseReady = () =>
   !SUPABASE_URL.includes("PASTE_") &&
   SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
 
+let supabaseSession = null;
+try { supabaseSession = JSON.parse(sessionStorage.getItem("timprintsSupabaseSession") || "null"); } catch (_) {}
+function isAdminSignedIn() { return !!(supabaseSession && supabaseSession.access_token); }
+async function signInAdmin(email, password) {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "Prijava ni uspela. Preveri e-mail in geslo.");
+  supabaseSession = result;
+  sessionStorage.setItem("timprintsSupabaseSession", JSON.stringify(result));
+  return result;
+}
+async function signOutAdmin() {
+  const token = supabaseSession?.access_token;
+  try { if (token) await fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: "POST", headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` } }); } catch (_) {}
+  supabaseSession = null;
+  sessionStorage.removeItem("timprintsSupabaseSession");
+}
+
 async function supabaseRequest(table, method, payload, query = "", prefer = null) {
   if (!supabaseReady()) throw new Error("Najprej v kodi nastavi Supabase Project URL in Publishable key.");
   const effectivePrefer = prefer || (method === "POST" ? "return=representation" : "return=representation");
@@ -158,7 +181,7 @@ async function supabaseRequest(table, method, payload, query = "", prefer = null
     method,
     headers: {
       "apikey": SUPABASE_PUBLISHABLE_KEY,
-      "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+      "Authorization": `Bearer ${supabaseSession?.access_token || SUPABASE_PUBLISHABLE_KEY}`,
       "Content-Type": "application/json",
       "Prefer": effectivePrefer
     },
@@ -519,28 +542,35 @@ window.updateOrderStatus = async (id, status) => {
   }
 };
 
-function unlockQuickDashboard() {
-  const pass = localStorage.getItem("printStudioPass") || "1234";
-  const entered = $("dashboardPassword").value;
-  if (entered !== pass) {
-    const el = $("dashboardStatus"); el.textContent = "Napačno geslo."; el.className = "status show err"; return;
-  }
-  $("dashboardLogin").classList.add("hidden");
-  $("dashboardContent").classList.remove("hidden");
-  $("dashboardLoginBtn").textContent = "Odjavi se";
-  $("dashboardLoginBtn").dataset.unlocked = "true";
-  fetchOrdersFromSupabase();
+async function unlockQuickDashboard() {
+  const email = $("dashboardEmail").value.trim();
+  const password = $("dashboardPassword").value;
+  const el = $("dashboardStatus");
+  if (!email || !password) { el.textContent = "Vnesi e-mail in geslo."; el.className = "status show err"; return; }
+  const btn = $("dashboardUnlock"); btn.disabled = true; btn.textContent = "Prijavljam ...";
+  try {
+    await signInAdmin(email, password);
+    $("dashboardLogin").classList.add("hidden");
+    $("dashboardContent").classList.remove("hidden");
+    $("dashboardLoginBtn").textContent = "Odjavi se";
+    $("dashboardLoginBtn").dataset.unlocked = "true";
+    el.textContent = "Uspešno prijavljen."; el.className = "status show ok";
+    await fetchOrdersFromSupabase();
+  } catch (err) { el.textContent = "Prijava ni uspela: " + err.message; el.className = "status show err"; }
+  finally { btn.disabled = false; btn.textContent = "Prijava"; }
 }
-$("dashboardLoginBtn").onclick = () => {
+$("dashboardLoginBtn").onclick = async () => {
   if ($("dashboardLoginBtn").dataset.unlocked === "true") {
+    await signOutAdmin();
     $("dashboardContent").classList.add("hidden");
     $("dashboardLoginBtn").dataset.unlocked = "false";
     $("dashboardLoginBtn").textContent = "Prijava";
     $("dashboardLogin").classList.add("hidden");
     $("dashboardPassword").value = "";
+    $("dashboardStatus").textContent = "Odjavljen."; $("dashboardStatus").className = "status show ok";
   } else {
     $("dashboardLogin").classList.toggle("hidden");
-    $("dashboardPassword").focus();
+    $("dashboardEmail").focus();
   }
 };
 $("dashboardUnlock").onclick = unlockQuickDashboard;
@@ -636,33 +666,28 @@ $("addColor").onclick = async () => {
 
 $("adminOpen").onclick = async e => {
   e.preventDefault();
-  const pass = localStorage.getItem("printStudioPass") || "1234";
-  const v = prompt(siteCopy.adminPrompt || "Vnesi admin geslo:");
-  if (v === pass) {
-    $("publicView").classList.add("hidden");
-    $("adminView").classList.remove("hidden");
-    renderAdmin();
-    window.scrollTo(0, 0);
-    await syncFromSupabase(false);
-    await fetchOrdersFromSupabase();
-  } else if (v !== null) {
-    alert("Napačno geslo.");
+  if (!isAdminSignedIn()) {
+    const email = prompt("Supabase e-pošta:", "");
+    if (email === null) return;
+    const password = prompt("Supabase geslo:");
+    if (password === null) return;
+    try { await signInAdmin(email.trim(), password); }
+    catch (err) { alert("Prijava ni uspela: " + err.message); return; }
   }
+  $("publicView").classList.add("hidden");
+  $("adminView").classList.remove("hidden");
+  renderAdmin(); window.scrollTo(0, 0);
+  await syncFromSupabase(false); await fetchOrdersFromSupabase();
 };
 
-$("backPublic").onclick = () => {
+$("backPublic").onclick = async () => {
   $("adminView").classList.add("hidden");
   $("publicView").classList.remove("hidden");
+  await signOutAdmin();
   syncFromSupabase(true);
 };
 
-$("savePass").onclick = () => {
-  const p = $("adminPass").value;
-  if (p.length < 4) return alert("Geslo naj ima vsaj 4 znake.");
-  localStorage.setItem("printStudioPass", p);
-  $("adminPass").value = "";
-  alert("Geslo shranjeno.");
-};
+$("savePass").onclick = () => alert("Lokalno admin geslo je odstranjeno. Za upravljanje se prijavi s Supabase računom.");
 
 $("orderForm").onsubmit = async e => {
   e.preventDefault();
