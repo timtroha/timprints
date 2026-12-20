@@ -94,6 +94,7 @@ dialog h3{margin:0 0 4px}
           <span class="color-option"><span class="swatch" style="background:#3a9a62"></span>Zelena</span>
         </div><div id="noColors" class="notice hidden">Za ta material trenutno ni dodanih barv.</div><p class="notice" id="copy_colorHint"></p><div class="status" id="colorLimitMsg" role="status" style="margin-top:8px"></div>
         <label for="model" id="copy_modelLabel">Povezava do 3D-modela</label><input id="model" name="Povezava do modela" type="url" placeholder="https://..." required>
+        <p class="notice" id="copy_modelLinks" style="margin:8px 0 0"></p>
         <p class="notice size-limit" id="copy_sizeLimit">Največja velikost modela: <strong>25 × 25 × 25 cm</strong>.</p>
         <div class="inline">
           <div style="flex:1"><label for="quantity" id="copy_quantityLabel">Količina</label><input id="quantity" name="Količina" type="number" min="1" value="1" required></div>
@@ -169,7 +170,7 @@ const SUPABASE_REST = SUPABASE_BASE + "/rest/v1";
 const SUPABASE_AUTH = SUPABASE_BASE + "/auth/v1";
 // E-mail obvestilo o novem naročilu (Web3Forms). Ključ dobiš na https://web3forms.com (vpišeš svoj e-mail).
 // Ključ je javen po zasnovi. Če ostane prazen, se obvestila ne pošiljajo.
-const WEB3FORMS_KEY = "e7ab5d10-9ccd-439d-8cd2-0c04c79f0097";
+const WEB3FORMS_KEY = "";
 const POLL_MS = 30000; // kako pogosto javna stran preveri spremembe (zaloga barv, besedila ...)
 
 const $ = id => document.getElementById(id);
@@ -326,6 +327,8 @@ const DEFAULT_COPY = {
   noMaterials: "Materialov trenutno ni.",
   modelLabel: "Povezava do 3D-modela",
   modelPlaceholder: "https://...",
+  modelLinksLabel: "Modele lahko najdeš na:",
+  modelLinks: "MakerWorld | https://makerworld.com\nPrintables | https://www.printables.com\nThingiverse | https://www.thingiverse.com\nCults3D | https://cults3d.com",
   sizeLimit: "Največja velikost modela: 25 × 25 × 25 cm.",
   quantityLabel: "Količina",
   notesLabel: "Dodatne opombe (neobvezno)",
@@ -372,6 +375,8 @@ const COPY_FIELDS = [
   ["noMaterials", "Napis, ko ni materialov"],
   ["modelLabel", "Oznaka povezave do modela"],
   ["modelPlaceholder", "Primer povezave"],
+  ["modelLinksLabel", "Besedilo pred seznamom strani z modeli"],
+  ["modelLinks", "Strani z modeli (ena na vrstico: Ime | https://povezava)", "full"],
   ["sizeLimit", "Obvestilo o največji velikosti modela", "full"],
   ["quantityLabel", "Oznaka količine"],
   ["notesLabel", "Oznaka opomb"],
@@ -416,6 +421,7 @@ function applySiteCopy() {
     } else el.textContent = fmt(siteCopy[key]);
   });
   renderFooterCopy();
+  renderModelLinks();
   const materialsInfo = $("copy_materialsInfo");
   if (materialsInfo) materialsInfo.innerHTML = renderEditableText(siteCopy.materialsInfo);
   $("customer").placeholder = siteCopy.namePlaceholder;
@@ -425,6 +431,31 @@ function applySiteCopy() {
   $("copy_colorHint").textContent = fmt(siteCopy.colorHint);
   if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
   renderColors();
+}
+
+function renderModelLinks() {
+  const box = $("copy_modelLinks");
+  if (!box) return;
+  box.replaceChildren();
+  const links = String(siteCopy.modelLinks || "").split("\n").map(line => {
+    const i = line.indexOf("|");
+    if (i < 0) return null;
+    const name = line.slice(0, i).trim(), url = safeUrl(line.slice(i + 1));
+    return name && url ? { name, url } : null;
+  }).filter(Boolean);
+  box.classList.toggle("hidden", !links.length);
+  if (!links.length) return;
+  box.append(document.createTextNode((siteCopy.modelLinksLabel || "") + " "));
+  links.forEach((l, idx) => {
+    if (idx) box.append(document.createTextNode(" · "));
+    const a = document.createElement("a");
+    a.href = l.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = l.name;
+    a.style.color = "var(--blue)";
+    box.append(a);
+  });
 }
 
 function renderFooterCopy() {
@@ -967,8 +998,8 @@ $("orderForm").onsubmit = async e => {
 // ---------------------------------------------------------------------
 function renderCopyEditor() {
   $("copyFields").innerHTML = COPY_FIELDS.map(([key, label, wide]) => {
-    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo", "colorHint", "colorLimitMsg", "noColorSelected", "successMsg"].includes(key);
-    return `<div class="copy-field ${wide === "full" ? "full" : ""}"><label for="copyedit_${key}">${esc(label)}</label>${multi ? `<textarea id="copyedit_${key}">${esc(siteCopy[key])}</textarea><button type="button" class="bullet-insert" data-bullet-for="copyedit_${key}">• Dodaj alinejo</button>` : `<input id="copyedit_${key}" value="${esc(siteCopy[key])}">${key === "footer" ? `<button type="button" class="bullet-insert" data-separator-for="copyedit_footer">• Vstavi ločilo</button>` : ""}`}</div>`;
+    const multi = ["heroTitle", "submitNote", "customText", "materialsInfo", "colorHint", "colorLimitMsg", "noColorSelected", "successMsg", "modelLinks"].includes(key);
+    return `<div class="copy-field ${wide === "full" ? "full" : ""}"><label for="copyedit_${key}">${esc(label)}</label>${multi ? `<textarea id="copyedit_${key}">${esc(siteCopy[key])}</textarea>${key === "modelLinks" ? "" : `<button type="button" class="bullet-insert" data-bullet-for="copyedit_${key}">• Dodaj alinejo</button>`}` : `<input id="copyedit_${key}" value="${esc(siteCopy[key])}">${key === "footer" ? `<button type="button" class="bullet-insert" data-separator-for="copyedit_footer">• Vstavi ločilo</button>` : ""}`}</div>`;
   }).join("");
   document.querySelectorAll("[data-separator-for]").forEach(button => {
     button.onclick = () => {
