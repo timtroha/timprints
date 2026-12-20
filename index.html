@@ -58,12 +58,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 .footer-admin:hover{color:var(--blue);text-decoration:underline}
 .footer-admin:focus-visible{outline:2px solid var(--blue);outline-offset:4px;border-radius:3px}
 @media(max-width:760px){.layout,.admin-grid{grid-template-columns:1fr}.hero{margin-top:0}.panel{padding:20px}.materials{grid-template-columns:1fr 1fr}}
+.color-option.out{opacity:.55;cursor:not-allowed}
+.color-option.out:hover{transform:none}
+.switch{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer}
+.switch input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--blue)}
+.admin-row.off{opacity:.75}
+dialog{border:1px solid var(--line);border-radius:18px;padding:24px;background:var(--card);color:var(--text);width:min(380px,92vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 4px}
 </style>
 </head>
 <body>
 <header><div class="brand" id="siteBrand">timprints<span>.</span>si</div><div class="header-actions"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Preklopi svetli ali temni način" title="Preklopi temo"><span id="themeIcon">☾</span></button></div></header>
 <main id="publicView">
   <section class="hero"><div class="eyebrow" id="copy_heroEyebrow">3D tisk po naročilu</div><h1 id="copy_heroTitle">Tvoja ideja.<br>Naš 3D tisk.</h1><p id="copy_heroSubtitle">Pošlji model, izberi material in eno ali več barv. Za ostalo se dogovorimo.</p></section>
+  <div class="status" id="syncStatus" role="status" style="margin:-12px 0 18px"></div>
   <div class="layout">
     <section class="panel">
       <h2 id="copy_formTitle">Oddaj naročilo</h2><p class="sub" id="copy_formSubtitle">Izpolni spodnji obrazec in naročilo bo poslano.</p>
@@ -116,9 +125,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
       </div>
       <div id="copyFields" class="copy-fields"></div>
       <div class="copy-actions"><button class="secondary" id="resetCopy" type="button">Ponastavi besedila</button><button class="primary" id="saveCopy" type="button">Shrani spremembe</button></div>
-      <p class="notice">Spremembe se shranijo v tem brskalniku in se prikažejo na javnem obrazcu po vrnitvi na stran.</p>
+      <p class="notice">Spremembe se shranijo v Supabase in se v nekaj sekundah prikažejo na vseh napravah.</p>
     </section>
-    <section class="admin-section" style="grid-column:1/-1"><h3>Nastavitve</h3><p class="notice">Admin uporablja Supabase prijavo. Materiali, barve in naročila se sinhronizirajo s Supabase podatkovno bazo. Za spreminjanje podatkov morajo biti nastavljeni tudi ustrezni RLS pravilniki.</p></section>
+    <section class="admin-section" style="grid-column:1/-1"><h3>Račun</h3><p class="muted" id="adminWho" style="margin:0 0 12px;font-size:13px"></p><button class="secondary" id="logoutBtn" type="button">Odjava</button><p class="notice">Materiali, barve, zaloga, besedila in statusi naročil se shranjujejo v Supabase in so vidni na vseh napravah. Prijava poteka prek Supabase Auth.</p></section>
   </div>
 </section>
 <section id="quickDashboard" class="admin-wrap" style="padding-top:10px;padding-bottom:24px">
@@ -127,12 +136,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
       <div><h3 style="margin:0 0 5px">Moja naročila</h3><p class="muted" style="margin:0;font-size:13px">Zasebni pregled naročil za TimPrints.</p></div>
       <button class="secondary mini" id="dashboardLoginBtn" type="button">Prijava</button>
     </div>
-    <div id="dashboardLogin" class="hidden" style="max-width:420px;margin-top:14px">
-      <label for="dashboardEmail">E-pošta</label><input id="dashboardEmail" type="email" autocomplete="username" placeholder="tvoj Supabase e-mail">
-      <label for="dashboardPassword">Supabase geslo</label>
-      <div class="inline"><input id="dashboardPassword" type="password" autocomplete="current-password" placeholder="Vnesi geslo"><button class="primary mini" id="dashboardUnlock" type="button">Prijava</button></div>
-      <p class="notice">Prijava uporablja tvoj Supabase račun. Geslo se ne shranjuje v spletni strani.</p>
-    </div>
     <div id="dashboardContent" class="hidden" style="margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>Pregled naročil</b><button class="secondary mini" id="dashboardRefresh" type="button">Osveži</button></div>
       <div id="dashboardOrders" class="muted" style="margin-top:10px">Nalaganje naročil ...</div>
@@ -140,51 +143,101 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
     <div class="status" id="dashboardStatus" role="status"></div>
   </div>
 </section>
+<dialog id="loginDialog">
+  <form id="loginForm">
+    <h3>Admin prijava</h3>
+    <label for="loginEmail">E-pošta</label><input id="loginEmail" type="email" autocomplete="username" required>
+    <label for="loginPass">Geslo</label><input id="loginPass" type="password" autocomplete="current-password" required>
+    <div class="status" id="loginStatus" role="status"></div>
+    <div class="copy-actions"><button type="button" class="secondary" id="loginCancel">Prekliči</button><button class="primary" type="submit" id="loginSubmit">Prijava</button></div>
+  </form>
+</dialog>
 <footer class="site-footer"><span id="copy_footer">timprints.si · 3D tisk po naročilu</span><a href="#" id="adminOpen" class="footer-admin">Admin</a></footer>
 <script>
-// Supabase connection for TimPrints.
-// Uses only the publishable key; never place secret or service_role keys in frontend code.
+// =====================================================================
+// TimPrints – Supabase povezava
+// Uporablja samo javni (publishable) ključ. Admin se prijavi prek Supabase Auth,
+// zato lahko spreminjanje podatkov in branje naročil dovoli samo admin (RLS pravila).
+// =====================================================================
 const SUPABASE_URL = "https://ntfghizjgciffxbcqwwy.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xwac4buHavtvu3AKf-Mw7g_Vxo3kvWe";
-const SUPABASE_REST = SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1";
-const supabaseReady = () =>
-  SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_URL.includes("PASTE_") &&
-  SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
+const SUPABASE_BASE = SUPABASE_URL.replace(/\/+$/, "");
+const SUPABASE_REST = SUPABASE_BASE + "/rest/v1";
+const SUPABASE_AUTH = SUPABASE_BASE + "/auth/v1";
+const POLL_MS = 30000; // kako pogosto javna stran preveri spremembe (zaloga barv, besedila ...)
 
-let supabaseSession = null;
-try { supabaseSession = JSON.parse(sessionStorage.getItem("timprintsSupabaseSession") || "null"); } catch (_) {}
-function isAdminSignedIn() { return !!(supabaseSession && supabaseSession.access_token); }
-async function signInAdmin(email, password) {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+const $ = id => document.getElementById(id);
+const adminVisible = () => !$("adminView").classList.contains("hidden");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function safeHex(s) {
+  return /^#[0-9a-f]{6}$/i.test(String(s || "").trim()) ? String(s).trim() : "#888888";
+}
+function safeUrl(u) {
+  const v = String(u || "").trim();
+  return /^https?:\/\//i.test(v) ? v : "";
+}
+
+// ---------------------------------------------------------------------
+// Prijava (Supabase Auth)
+// ---------------------------------------------------------------------
+const SESSION_KEY = "timprintsSession";
+let session = null;
+try { session = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (_) {}
+const isAdmin = () => !!(session && session.access_token);
+function saveSession(s) {
+  session = s;
+  try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); } catch (_) {}
+}
+
+async function authRequest(grant, body) {
+  const r = await fetch(`${SUPABASE_AUTH}/token?grant_type=${grant}`, {
     method: "POST",
     headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password })
+    body: JSON.stringify(body)
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "Prijava ni uspela. Preveri e-mail in geslo.");
-  supabaseSession = result;
-  sessionStorage.setItem("timprintsSupabaseSession", JSON.stringify(result));
-  return result;
-}
-async function signOutAdmin() {
-  const token = supabaseSession?.access_token;
-  try { if (token) await fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: "POST", headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` } }); } catch (_) {}
-  supabaseSession = null;
-  sessionStorage.removeItem("timprintsSupabaseSession");
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `Napaka pri prijavi (${r.status}).`);
+  return {
+    access_token: j.access_token,
+    refresh_token: j.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
+    email: (j.user && j.user.email) || body.email || ""
+  };
 }
 
-async function supabaseRequest(table, method, payload, query = "", prefer = null) {
-  if (!supabaseReady()) throw new Error("Najprej v kodi nastavi Supabase Project URL in Publishable key.");
-  const effectivePrefer = prefer || (method === "POST" ? "return=representation" : "return=representation");
+let refreshing = null;
+async function getToken() {
+  if (!session) return null;
+  if (session.expires_at - Date.now() / 1000 > 60) return session.access_token;
+  if (!refreshing) {
+    refreshing = authRequest("refresh_token", { refresh_token: session.refresh_token })
+      .then(s => { s.email = s.email || session.email; saveSession(s); return s.access_token; })
+      .catch(() => { saveSession(null); return null; })
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+// ---------------------------------------------------------------------
+// REST klici
+// ---------------------------------------------------------------------
+async function sb(table, method, payload, query = "", prefer = null) {
+  const hadSession = isAdmin();
+  const token = await getToken();
+  if (hadSession && !token && (method !== "GET" || table === "orders")) {
+    refreshAuthUi();
+    throw new Error("Seja je potekla. Prijavi se znova.");
+  }
+  const headers = { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (prefer) headers["Prefer"] = prefer;
+  else if (method !== "GET") headers["Prefer"] = "return=representation";
   const response = await fetch(`${SUPABASE_REST}/${table}${query}`, {
     method,
-    headers: {
-      "apikey": SUPABASE_PUBLISHABLE_KEY,
-      "Authorization": `Bearer ${supabaseSession?.access_token || SUPABASE_PUBLISHABLE_KEY}`,
-      "Content-Type": "application/json",
-      "Prefer": effectivePrefer
-    },
+    headers,
     body: payload !== undefined && payload !== null ? JSON.stringify(payload) : undefined
   });
   if (!response.ok) {
@@ -200,532 +253,19 @@ async function supabaseRequest(table, method, payload, query = "", prefer = null
   return text ? JSON.parse(text) : [];
 }
 
-const DEFAULT_DATA = {
-  materials: [
-    { id: null, name: "PLA", desc: "Za vsakodnevne modele", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Bela", hex: "#eeeeee" }, { id: null, name: "Rdeča", hex: "#d83b3b" }, { id: null, name: "Modra", hex: "#3478c8" }, { id: null, name: "Zelena", hex: "#3a9a62" }] },
-    { id: null, name: "PETG", desc: "Trpežen in praktičen", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Prozorna", hex: "#c9dce8" }, { id: null, name: "Bela", hex: "#eeeeee" }] },
-    { id: null, name: "TPU", desc: "Prožen in upogljiv", colors: [{ id: null, name: "Črna", hex: "#222222" }, { id: null, name: "Rdeča", hex: "#d83b3b" }] }
-  ],
-  orders: []
-};
-
-const CACHE_KEY = "printStudioCache";
-let data = cloneDefaultMaterials();
-try {
-  const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
-  if (cached && Array.isArray(cached.materials) && cached.materials.length) {
-    data.materials = normalizeMaterials(cached.materials);
+// Za PATCH/DELETE/upsert: Supabase ob blokadi z RLS ne vrne napake, ampak prazen seznam.
+// Zato preverimo, da se je res spremenila vsaj ena vrstica.
+async function sbChange(table, method, payload, query = "", prefer = "return=representation") {
+  const rows = await sb(table, method, payload, query, prefer);
+  if (!Array.isArray(rows) || !rows.length) {
+    throw new Error("Sprememba ni bila shranjena (nimaš dovoljenja ali zapis ne obstaja). Preveri prijavo in RLS pravila v Supabase.");
   }
-} catch (_) {}
-
-function cloneDefaultMaterials() {
-  return {
-    materials: DEFAULT_DATA.materials.map(m => ({
-      id: m.id ?? null,
-      name: m.name,
-      desc: m.desc || "",
-      colors: (m.colors || []).map(c => ({ id: c.id ?? null, name: c.name, hex: safeHex(c.hex) }))
-    })),
-    orders: []
-  };
+  return rows;
 }
 
-function normalizeMaterials(materialsList) {
-  const byName = new Map();
-  for (const raw of materialsList || []) {
-    const name = String(raw.name || "").trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    const existing = byName.get(key);
-    const desc = raw.description ?? raw.desc ?? "";
-    const rawColors = Array.isArray(raw.colors) ? raw.colors : [];
-    if (!existing) {
-      byName.set(key, {
-        id: raw.id ?? null,
-        name,
-        desc,
-        colors: deduplicateColors(rawColors)
-      });
-    } else {
-      if (!existing.id && raw.id != null) existing.id = raw.id;
-      if (!existing.desc && desc) existing.desc = desc;
-      existing.colors = deduplicateColors([...existing.colors, ...rawColors]);
-    }
-  }
-  return Array.from(byName.values());
-}
-
-function deduplicateColors(colorsList) {
-  const seen = new Map();
-  for (const c of colorsList || []) {
-    const name = String(c.name || "").trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    const hex = safeHex(c.hex ?? c.hex_code ?? "#888888");
-    if (!seen.has(key)) {
-      seen.set(key, { id: c.id ?? null, name, hex });
-    } else if (seen.get(key).id == null && c.id != null) {
-      seen.get(key).id = c.id;
-    }
-  }
-  return Array.from(seen.values());
-}
-
-function writeCache() {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ materials: data.materials }));
-  } catch (_) {}
-}
-
-function setAdminStatus(msg, isErr = false) {
-  const el = $("adminStatus");
-  if (!el) return;
-  el.textContent = msg;
-  el.className = "status show " + (isErr ? "err" : "ok");
-}
-
-let selectedMaterial = 0, selectedColors = [];
-const $ = id => document.getElementById(id);
-
-function renderMaterials() {
-  if (selectedMaterial >= data.materials.length) selectedMaterial = 0;
-  $("materials").innerHTML = "";
-  data.materials.forEach((m, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "material" + (i === selectedMaterial ? " active" : "");
-    b.innerHTML = `<strong>${esc(m.name)}</strong><small>${esc(m.desc || "")}</small>`;
-    b.onclick = () => {
-      selectedMaterial = i;
-      selectedColors = [];
-      renderMaterials();
-      renderColors();
-    };
-    $("materials").append(b);
-  });
-  renderColors();
-}
-
-function renderColors() {
-  const m = data.materials[selectedMaterial];
-  $("colors").innerHTML = "";
-  $("noColors").classList.toggle("hidden", !!(m && m.colors.length));
-  if (!m) return;
-  m.colors.forEach((c, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    const active = selectedColors.includes(i);
-    b.className = "color-option" + (active ? " active" : "");
-    b.innerHTML = `<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}`;
-    b.setAttribute("aria-pressed", active ? "true" : "false");
-    b.onclick = () => {
-      selectedColors = active ? selectedColors.filter(x => x !== i) : [...selectedColors, i];
-      renderColors();
-    };
-    $("colors").append(b);
-  });
-}
-
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-function safeHex(s) {
-  return /^#[0-9a-f]{6}$/i.test(String(s || "").trim()) ? String(s).trim() : "#888888";
-}
-
-async function fetchMaterialsAndColorsFromSupabase() {
-  if (!supabaseReady()) return false;
-
-  // Fetch the two tables separately. This avoids relying on PostgREST's
-  // embedded relationship name and uses the exact columns in the database.
-  const [materialRows, colorRows] = await Promise.all([
-    supabaseRequest("materials", "GET", null, "?select=*&order=sort_order.asc,id.asc"),
-    supabaseRequest("material_colors", "GET", null, "?select=*&order=id.asc")
-  ]);
-  if (!Array.isArray(materialRows) || !Array.isArray(colorRows)) {
-    throw new Error("Supabase ni vrnil veljavnega seznama materialov ali barv.");
-  }
-
-  const normalized = materialRows.map(m => {
-    const matched = colorRows.filter(c => String(c.material_id) === String(m.id));
-    return {
-      id: m.id,
-      name: String(m.name || "").trim(),
-      desc: m.description ?? "",
-      colors: deduplicateColors(matched.map(c => ({
-        id: c.id,
-        name: c.color_name,
-        hex: c.color_hex ?? "#888888"
-      })))
-    };
-  }).filter(m => m.name);
-
-  if (normalized.length > 0) {
-    const currentName = data.materials[selectedMaterial]?.name;
-    data.materials = normalizeMaterials(normalized);
-    if (currentName) {
-      const idx = data.materials.findIndex(m => m.name.toLowerCase() === currentName.toLowerCase());
-      selectedMaterial = idx >= 0 ? idx : 0;
-    } else {
-      selectedMaterial = 0;
-    }
-    selectedColors = [];
-    writeCache();
-    return true;
-  }
-  return false;
-}
-
-async function ensureMaterialInSupabase(materialObj) {
-  if (materialObj.id != null) return materialObj.id;
-  const existing = await supabaseRequest(
-    "materials",
-    "GET",
-    null,
-    `?select=id,name&name=ilike.${encodeURIComponent(materialObj.name)}&limit=1`
-  );
-  if (Array.isArray(existing) && existing.length > 0) {
-    materialObj.id = existing[0].id;
-    return existing[0].id;
-  }
-  const inserted = await supabaseRequest("materials", "POST", {
-    name: materialObj.name,
-    description: materialObj.desc || ""
-  });
-  const id = Array.isArray(inserted) && inserted[0]?.id != null ? inserted[0].id : null;
-  materialObj.id = id;
-  return id;
-}
-
-async function syncFromSupabase(silent = true) {
-  try {
-    const loaded = await fetchMaterialsAndColorsFromSupabase();
-    if (loaded) {
-      renderMaterials();
-      if (!$("adminView").classList.contains("hidden")) renderAdmin();
-    }
-  } catch (err) {
-    if (!silent) setAdminStatus("Napaka pri nalaganju iz Supabase: " + err.message, true);
-  }
-}
-
-async function fetchOrdersFromSupabase() {
-  if (!supabaseReady()) return;
-  try {
-    const rows = await supabaseRequest("orders", "GET", null, "?select=*&order=created_at.desc");
-    if (Array.isArray(rows)) {
-      data.orders = rows.map(o => ({
-        id: o.id,
-        name: o.customer_name || o.name || "Neznano",
-        material: o.material_name || "",
-        colors: o.color_name ? [o.color_name] : [],
-        qty: o.quantity || 1,
-        url: o.model_name || o.model_url || "",
-        notes: o.notes || "",
-        date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI") : "",
-        status: o.status || "Novo"
-      }));
-      renderOrders();
-    }
-  } catch (_) {}
-}
-
-function renderAdmin() {
-  const previousMaterial = $("colorMaterial").value;
-  $("materialAdminList").innerHTML = data.materials.map((m, i) =>
-    `<div class="admin-row"><div class="grow"><b>${esc(m.name)}</b><br><small>${m.colors.length} barv</small></div><button class="secondary mini" onclick="editDesc(${i})">Opis</button><button class="danger mini" onclick="deleteMaterial(${i})">Izbriši</button></div>`
-  ).join("") || '<p class="muted">Ni materialov.</p>';
-
-  $("colorMaterial").innerHTML = data.materials.map((m, i) =>
-    `<option value="${i}">${esc(m.name)}</option>`
-  ).join("");
-  if (previousMaterial !== "" && data.materials[Number(previousMaterial)]) {
-    $("colorMaterial").value = previousMaterial;
-  }
-  renderColorAdmin();
-  renderOrders();
-  renderCopyEditor();
-}
-
-function renderColorAdmin() {
-  const i = +$("colorMaterial").value || 0;
-  const m = data.materials[i];
-  $("colorAdminList").innerHTML = m ? m.colors.map((c, j) =>
-    `<div class="admin-row"><span class="swatch" style="background:${safeHex(c.hex)}"></span><div class="grow"><b>${esc(c.name)}</b><br><small>${esc(c.hex)}</small></div><button class="danger mini" onclick="deleteColor(${i},${j})">Odstrani</button></div>`
-  ).join("") || '<p class="muted">Ta material še nima barv.</p>' : "";
-}
-
-window.editDesc = async i => {
-  const m = data.materials[i];
-  if (!m) return;
-  const v = prompt("Opis materiala:", m.desc || "");
-  if (v === null) return;
-  m.desc = v;
-  writeCache();
-  renderAdmin();
-  renderMaterials();
-  if (supabaseReady() && m.id != null) {
-    try {
-      await supabaseRequest("materials", "PATCH", { description: v }, `?id=eq.${encodeURIComponent(m.id)}`);
-      await syncFromSupabase(true);
-    } catch (err) {
-      setAdminStatus("Opisa ni bilo mogoče shraniti v Supabase: " + err.message, true);
-    }
-  }
-};
-
-window.deleteMaterial = async i => {
-  const m = data.materials[i];
-  if (!m || !confirm("Res izbrišem material in njegove barve?")) return;
-  if (supabaseReady() && m.id != null) {
-    try {
-      await supabaseRequest("material_colors", "DELETE", null, `?material_id=eq.${encodeURIComponent(m.id)}`);
-      await supabaseRequest("materials", "DELETE", null, `?id=eq.${encodeURIComponent(m.id)}`);
-      await syncFromSupabase(false);
-      setAdminStatus("Material je izbrisan iz Supabase.");
-      return;
-    } catch (err) {
-      setAdminStatus("Brisanje v Supabase ni uspelo: " + err.message, true);
-      return;
-    }
-  }
-  data.materials.splice(i, 1);
-  selectedMaterial = 0;
-  writeCache();
-  renderAdmin();
-  renderMaterials();
-};
-
-window.deleteColor = async (i, j) => {
-  const m = data.materials[i];
-  const c = m?.colors?.[j];
-  if (!m || !c) return;
-  if (supabaseReady() && c.id != null) {
-    try {
-      await supabaseRequest("material_colors", "DELETE", null, `?id=eq.${encodeURIComponent(c.id)}`);
-      await syncFromSupabase(false);
-      setAdminStatus("Barva je odstranjena iz Supabase.");
-      return;
-    } catch (err) {
-      setAdminStatus("Brisanje barve v Supabase ni uspelo: " + err.message, true);
-      return;
-    }
-  }
-  m.colors.splice(j, 1);
-  writeCache();
-  renderAdmin();
-  renderMaterials();
-};
-
-function renderOrders() {
-  const html = data.orders.length ? data.orders.map(o => {
-    const status = ["Novo", "V obdelavi", "Končano"].includes(o.status) ? o.status : "Novo";
-    return `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · <a href="${esc(o.url)}" target="_blank" rel="noopener">Odpri model</a></p><p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><div class="inline" style="margin-top:9px;flex-wrap:wrap"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)" style="max-width:190px"><option ${status === "Novo" ? "selected" : ""}>Novo</option><option ${status === "V obdelavi" ? "selected" : ""}>V obdelavi</option><option ${status === "Končano" ? "selected" : ""}>Končano</option></select></div></div>`;
-  }).join("") : '<p class="muted">Naročil še ni.</p>';
-  $("ordersList").innerHTML = html;
-  const dashboardOrders = $("dashboardOrders");
-  if (dashboardOrders) dashboardOrders.innerHTML = html;
-}
-
-window.updateOrderStatus = async (id, status) => {
-  try {
-    await supabaseRequest("orders", "PATCH", { status }, `?id=eq.${encodeURIComponent(id)}`);
-    const order = data.orders.find(o => String(o.id) === String(id));
-    if (order) order.status = status;
-    renderOrders();
-    const el = $("dashboardStatus");
-    if (el) { el.textContent = "Status naročila je shranjen."; el.className = "status show ok"; }
-  } catch (err) {
-    const el = $("dashboardStatus");
-    if (el) { el.textContent = "Statusa ni bilo mogoče shraniti: " + err.message; el.className = "status show err"; }
-    await fetchOrdersFromSupabase();
-  }
-};
-
-async function unlockQuickDashboard() {
-  const email = $("dashboardEmail").value.trim();
-  const password = $("dashboardPassword").value;
-  const el = $("dashboardStatus");
-  if (!email || !password) { el.textContent = "Vnesi e-mail in geslo."; el.className = "status show err"; return; }
-  const btn = $("dashboardUnlock"); btn.disabled = true; btn.textContent = "Prijavljam ...";
-  try {
-    await signInAdmin(email, password);
-    $("dashboardLogin").classList.add("hidden");
-    $("dashboardContent").classList.remove("hidden");
-    $("dashboardLoginBtn").textContent = "Odjavi se";
-    $("dashboardLoginBtn").dataset.unlocked = "true";
-    el.textContent = "Uspešno prijavljen."; el.className = "status show ok";
-    await fetchOrdersFromSupabase();
-  } catch (err) { el.textContent = "Prijava ni uspela: " + err.message; el.className = "status show err"; }
-  finally { btn.disabled = false; btn.textContent = "Prijava"; }
-}
-$("dashboardLoginBtn").onclick = async () => {
-  if ($("dashboardLoginBtn").dataset.unlocked === "true") {
-    await signOutAdmin();
-    $("dashboardContent").classList.add("hidden");
-    $("dashboardLoginBtn").dataset.unlocked = "false";
-    $("dashboardLoginBtn").textContent = "Prijava";
-    $("dashboardLogin").classList.add("hidden");
-    $("dashboardPassword").value = "";
-    $("dashboardStatus").textContent = "Odjavljen."; $("dashboardStatus").className = "status show ok";
-  } else {
-    $("dashboardLogin").classList.toggle("hidden");
-    $("dashboardEmail").focus();
-  }
-};
-$("dashboardUnlock").onclick = unlockQuickDashboard;
-$("dashboardPassword").addEventListener("keydown", e => { if (e.key === "Enter") unlockQuickDashboard(); });
-$("dashboardRefresh").onclick = fetchOrdersFromSupabase;
-
-
-$("colorMaterial").addEventListener("change", renderColorAdmin);
-
-$("addMaterial").onclick = async () => {
-  const n = $("newMaterial").value.trim();
-  if (!n) return;
-  if (data.materials.some(m => m.name.toLowerCase() === n.toLowerCase())) {
-    return alert("Ta material že obstaja.");
-  }
-  const btn = $("addMaterial");
-  btn.disabled = true;
-  try {
-    if (supabaseReady()) {
-      await supabaseRequest("materials", "POST", { name: n, description: "" });
-      $("newMaterial").value = "";
-      await syncFromSupabase(false);
-      setAdminStatus(`Material "${n}" je dodan v Supabase.`);
-    } else {
-      data.materials.push({ id: null, name: n, desc: "", colors: [] });
-      $("newMaterial").value = "";
-      writeCache();
-      renderAdmin();
-      renderMaterials();
-    }
-  } catch (err) {
-    setAdminStatus("Napaka pri dodajanju materiala: " + err.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-$("addColor").onclick = async () => {
-  const i = +$("colorMaterial").value;
-  const n = $("newColorName").value.trim();
-  const h = safeHex($("newColorHex").value);
-  const m = data.materials[i];
-  if (!m || !n) return alert("Vnesi ime barve.");
-
-  if (m.colors.some(c => c.name.toLowerCase() === n.toLowerCase())) {
-    return alert("Ta barva že obstaja za izbrani material.");
-  }
-
-  const btn = $("addColor");
-  btn.disabled = true;
-  try {
-    if (!supabaseReady()) {
-      throw new Error("Supabase povezava ni nastavljena.");
-    }
-    const materialId = await ensureMaterialInSupabase(m);
-    if (materialId == null) {
-      throw new Error("Materiala ni bilo mogoče povezati s Supabase zapisom.");
-    }
-
-    // Re-check remote colors for duplicates before inserting.
-    const existingColors = await supabaseRequest(
-      "material_colors",
-      "GET",
-      null,
-      `?select=id,color_name&material_id=eq.${encodeURIComponent(materialId)}&color_name=ilike.${encodeURIComponent(n)}&limit=1`
-    );
-    if (Array.isArray(existingColors) && existingColors.length > 0) {
-      await syncFromSupabase(true);
-      setAdminStatus(`Barva "${n}" že obstaja v Supabase.`);
-      return;
-    }
-
-    await supabaseRequest("material_colors", "POST", {
-      material_id: materialId,
-      color_name: n,
-      color_hex: h,
-      available: true
-    });
-
-    $("newColorName").value = "";
-    await syncFromSupabase(false);
-    // Keep the same material selected in the admin dropdown.
-    const idx = data.materials.findIndex(item => String(item.id) === String(materialId) || item.name.toLowerCase() === m.name.toLowerCase());
-    if (idx >= 0) $("colorMaterial").value = String(idx);
-    renderColorAdmin();
-    setAdminStatus(`Barva "${n}" je shranjena v Supabase in vidna na vseh napravah.`);
-  } catch (err) {
-    setAdminStatus("Napaka pri shranjevanju barve: " + err.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-$("adminOpen").onclick = async e => {
-  e.preventDefault();
-  if (!isAdminSignedIn()) {
-    const email = prompt("Supabase e-pošta:", "");
-    if (email === null) return;
-    const password = prompt("Supabase geslo:");
-    if (password === null) return;
-    try { await signInAdmin(email.trim(), password); }
-    catch (err) { alert("Prijava ni uspela: " + err.message); return; }
-  }
-  $("publicView").classList.add("hidden");
-  $("adminView").classList.remove("hidden");
-  renderAdmin(); window.scrollTo(0, 0);
-  await syncFromSupabase(false); await fetchOrdersFromSupabase();
-};
-
-$("backPublic").onclick = async () => {
-  $("adminView").classList.add("hidden");
-  $("publicView").classList.remove("hidden");
-  await signOutAdmin();
-  syncFromSupabase(true);
-};
-
-$("savePass").onclick = () => alert("Lokalno admin geslo je odstranjeno. Za upravljanje se prijavi s Supabase računom.");
-
-$("orderForm").onsubmit = async e => {
-  e.preventDefault();
-  const m = data.materials[selectedMaterial];
-  const selectedColorObjs = (m?.colors || []).filter((c, i) => selectedColors.includes(i));
-  const selectedColorNames = selectedColorObjs.map(c => c.name);
-  if (!m || !selectedColorNames.length) return alert("Izberi vsaj eno barvo.");
-  const status = $("formStatus"), btn = $("submitBtn");
-  btn.disabled = true;
-  btn.textContent = "Pošiljam ...";
-  try {
-    if (!supabaseReady()) throw new Error("Povezava s Supabase še ni nastavljena.");
-    const orderPayload = {
-      customer_name: $("customer").value.trim(),
-      customer_email: null,
-      customer_phone: null,
-      model_name: $("model").value.trim(),
-      material_id: m.id ?? null,
-      color_id: selectedColorObjs[0]?.id ?? null,
-      quantity: Number($("quantity").value) || 1,
-      notes: [`Material: ${m.name}`, `Barve: ${selectedColorNames.join(", ")}`, $("notes").value.trim()].filter(Boolean).join("\n"),
-      status: "Novo"
-    };
-    await supabaseRequest("orders", "POST", orderPayload, "", "return=minimal");
-    status.className = "status show ok";
-    status.textContent = "Naročilo je uspešno poslano! Hvala.";
-    e.target.reset();
-    selectedMaterial = 0;
-    selectedColors = [];
-    renderMaterials();
-  } catch (err) {
-    status.className = "status show err";
-    status.textContent = "Naročila ni bilo mogoče poslati: " + err.message;
-  }
-  btn.disabled = false;
-  btn.textContent = siteCopy.submitButton || "Pošlji naročilo";
-};
-
+// ---------------------------------------------------------------------
+// Besedila spletne strani (shranjena v Supabase, tabela site_settings)
+// ---------------------------------------------------------------------
 const DEFAULT_COPY = {
   heroEyebrow: "3D tisk po naročilu",
   heroTitle: "Tvoja ideja.\nNaš 3D tisk.",
@@ -751,7 +291,6 @@ const DEFAULT_COPY = {
   materialsTitle: "Materiali",
   materialsInfo: "PLA – za večino običajnih modelov, enostaven za tisk.\n\nPETG – trpežnejši in primeren za uporabne predmete.\n\nTPU – prožen material za gibljive oziroma mehke izdelke.",
   noColors: "Za ta material trenutno ni dodanih barv.",
-  adminPrompt: "Vnesi admin geslo:",
   customTitle: "Po meri",
   customText: "Če nisi prepričan glede materiala ali modela, napiši opombo in se dogovorimo.",
   footer: "timprints.si · 3D tisk po naročilu",
@@ -762,6 +301,7 @@ const DEFAULT_COPY = {
 let siteCopy;
 try { siteCopy = { ...DEFAULT_COPY, ...(JSON.parse(localStorage.getItem("printStudioCopy")) || {}) }; }
 catch (e) { siteCopy = { ...DEFAULT_COPY }; }
+let lastCopyJson = JSON.stringify(siteCopy);
 
 const COPY_FIELDS = [
   ["heroEyebrow", "Majhen napis nad glavnim naslovom"],
@@ -788,7 +328,6 @@ const COPY_FIELDS = [
   ["materialsTitle", "Naslov okvirja z materiali"],
   ["materialsInfo", "Opis materialov v stranskem okvirju", "full"],
   ["noColors", "Obvestilo, ko material nima dodanih barv", "full"],
-  ["adminPrompt", "Besedilo okna za admin geslo", "full"],
   ["customTitle", "Naslov okvirja »Po meri«"],
   ["customText", "Besedilo okvirja »Po meri«", "full"],
   ["footer", "Besedilo na dnu strani"],
@@ -826,7 +365,7 @@ function applySiteCopy() {
   $("model").placeholder = siteCopy.modelPlaceholder;
   $("notes").placeholder = siteCopy.notesPlaceholder;
   $("noColors").textContent = siteCopy.noColors;
-  $("submitBtn").textContent = siteCopy.submitButton;
+  if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
 }
 
 function renderFooterCopy() {
@@ -853,6 +392,494 @@ function renderFooterCopy() {
   });
 }
 
+function renderEditableText(value) {
+  const normalized = String(value ?? "").replace(/\r/g, "").replace(/\\n/g, "\n");
+  const lines = normalized.split("\n");
+  let out = "", bullets = [];
+  const flush = () => {
+    if (bullets.length) {
+      out += '<ul class="site-bullets">' + bullets.map(item => "<li>" + esc(item) + "</li>").join("") + "</ul>";
+      bullets = [];
+    }
+  };
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("• ")) bullets.push(trimmed.slice(2));
+    else { flush(); if (trimmed) out += "<p>" + esc(trimmed) + "</p>"; }
+  });
+  flush();
+  return out;
+}
+
+async function loadRemoteCopy() {
+  try {
+    const rows = await sb("site_settings", "GET", null, "?select=value&key=eq.copy&limit=1");
+    const raw = rows[0] && rows[0].value;
+    if (!raw || raw === lastCopyJson) return;
+    siteCopy = { ...DEFAULT_COPY, ...JSON.parse(raw) };
+    lastCopyJson = JSON.stringify(siteCopy);
+    try { localStorage.setItem("printStudioCopy", lastCopyJson); } catch (_) {}
+    applySiteCopy();
+    if (adminVisible()) renderCopyEditor();
+  } catch (err) {
+    console.error("Besedil ni bilo mogoče naložiti:", err);
+  }
+}
+
+async function saveRemoteCopy(copy) {
+  const json = JSON.stringify(copy);
+  await sbChange("site_settings", "POST", { key: "copy", value: json, updated_at: new Date().toISOString() },
+    "?on_conflict=key", "resolution=merge-duplicates,return=representation");
+  siteCopy = { ...copy };
+  lastCopyJson = JSON.stringify(siteCopy);
+  try { localStorage.setItem("printStudioCopy", lastCopyJson); } catch (_) {}
+}
+
+// ---------------------------------------------------------------------
+// Materiali in barve
+// ---------------------------------------------------------------------
+const CACHE_KEY = "timprintsCacheV2"; // samo rezerva za primer, ko strežnik ni dosegljiv
+let data = { materials: [], orders: [] };
+let materialsLoaded = false;
+let selectedMaterial = 0, selectedColors = []; // izbrane barve hranimo po imenu
+
+try {
+  const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
+  if (cached && Array.isArray(cached.materials)) data.materials = normalizeMaterials(cached.materials);
+} catch (_) {}
+
+function normalizeMaterials(list) {
+  const byName = new Map();
+  for (const raw of list || []) {
+    const name = String(raw.name || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const existing = byName.get(key);
+    const desc = raw.description ?? raw.desc ?? "";
+    const rawColors = Array.isArray(raw.colors) ? raw.colors : [];
+    if (!existing) byName.set(key, { id: raw.id ?? null, name, desc, colors: deduplicateColors(rawColors) });
+    else {
+      if (!existing.desc && desc) existing.desc = desc;
+      existing.colors = deduplicateColors([...existing.colors, ...rawColors]);
+    }
+  }
+  return Array.from(byName.values());
+}
+
+function deduplicateColors(list) {
+  const seen = new Map();
+  for (const c of list || []) {
+    const name = String(c.name || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, { id: c.id ?? null, name, hex: safeHex(c.hex ?? "#888888"), available: c.available !== false });
+    }
+  }
+  return Array.from(seen.values());
+}
+
+function writeCache() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ materials: data.materials })); } catch (_) {}
+}
+
+function showSync(msg) {
+  const el = $("syncStatus");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "status show err";
+}
+function hideSync() {
+  const el = $("syncStatus");
+  if (el) el.className = "status";
+}
+function setAdminStatus(msg, isErr = false) {
+  const el = $("adminStatus");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "status show " + (isErr ? "err" : "ok");
+}
+
+async function fetchMaterialsAndColors() {
+  const [materialRows, colorRows] = await Promise.all([
+    sb("materials", "GET", null, "?select=*&order=sort_order.asc.nullslast,id.asc"),
+    sb("material_colors", "GET", null, "?select=*&order=id.asc")
+  ]);
+  if (!Array.isArray(materialRows) || !Array.isArray(colorRows)) {
+    throw new Error("Supabase ni vrnil veljavnega seznama materialov ali barv.");
+  }
+  const normalized = materialRows.map(m => ({
+    id: m.id,
+    name: String(m.name || "").trim(),
+    desc: m.description ?? "",
+    colors: deduplicateColors(colorRows
+      .filter(c => String(c.material_id) === String(m.id))
+      .map(c => ({ id: c.id, name: c.color_name, hex: c.color_hex ?? "#888888", available: c.available !== false })))
+  })).filter(m => m.name);
+
+  const before = JSON.stringify(data.materials);
+  const previousName = data.materials[selectedMaterial]?.name;
+  data.materials = normalizeMaterials(normalized);
+  const idx = previousName ? data.materials.findIndex(m => m.name.toLowerCase() === previousName.toLowerCase()) : -1;
+  if (idx >= 0) selectedMaterial = idx;
+  else { selectedMaterial = 0; selectedColors = []; }
+  // odstrani izbrane barve, ki jih ni več ali niso več na zalogi
+  const current = data.materials[selectedMaterial];
+  selectedColors = selectedColors.filter(n => current && current.colors.some(c => c.name === n && c.available));
+  materialsLoaded = true;
+  writeCache();
+  return before !== JSON.stringify(data.materials);
+}
+
+async function syncFromSupabase() {
+  try {
+    const changed = await fetchMaterialsAndColors();
+    hideSync();
+    if (changed || $("materials").children.length === 0 || $("materials").querySelector("p")) renderMaterials();
+    if (adminVisible()) renderMaterialAdmin();
+  } catch (err) {
+    console.error("Supabase sinhronizacija ni uspela:", err);
+    showSync("Podatkov ni bilo mogoče naložiti iz strežnika: " + err.message);
+    if (adminVisible()) setAdminStatus("Napaka pri nalaganju iz Supabase: " + err.message, true);
+  }
+}
+
+function renderMaterials() {
+  const box = $("materials");
+  box.innerHTML = "";
+  if (!data.materials.length) {
+    box.innerHTML = `<p class="notice" style="grid-column:1/-1;margin:0">${materialsLoaded ? "Materialov trenutno ni." : "Nalaganje materialov ..."}</p>`;
+    selectedMaterial = 0;
+    renderColors();
+    return;
+  }
+  if (selectedMaterial >= data.materials.length) selectedMaterial = 0;
+  data.materials.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "material" + (i === selectedMaterial ? " active" : "");
+    b.innerHTML = `<strong>${esc(m.name)}</strong><small>${esc(m.desc || "")}</small>`;
+    b.onclick = () => {
+      selectedMaterial = i;
+      selectedColors = [];
+      renderMaterials();
+    };
+    box.append(b);
+  });
+  renderColors();
+}
+
+function renderColors() {
+  const m = data.materials[selectedMaterial];
+  const box = $("colors");
+  box.innerHTML = "";
+  $("noColors").classList.toggle("hidden", !m || m.colors.length > 0);
+  if (!m) return;
+  m.colors.forEach(c => {
+    const out = c.available === false;
+    const active = !out && selectedColors.includes(c.name);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "color-option" + (active ? " active" : "") + (out ? " out" : "");
+    b.disabled = out;
+    b.title = out ? "Ni na zalogi" : "";
+    b.innerHTML = `<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}${out ? ' <small class="muted">· ni na zalogi</small>' : ""}`;
+    b.setAttribute("aria-pressed", active ? "true" : "false");
+    b.onclick = () => {
+      selectedColors = active ? selectedColors.filter(x => x !== c.name) : [...selectedColors, c.name];
+      renderColors();
+    };
+    box.append(b);
+  });
+}
+
+// ---------------------------------------------------------------------
+// Admin: materiali
+// ---------------------------------------------------------------------
+function renderMaterialAdmin() {
+  const select = $("colorMaterial");
+  const previousName = data.materials[+select.value]?.name;
+  $("materialAdminList").innerHTML = data.materials.map((m, i) => {
+    const inStock = m.colors.filter(c => c.available !== false).length;
+    return `<div class="admin-row"><div class="grow"><b>${esc(m.name)}</b><br><small>${m.colors.length} barv · ${inStock} na zalogi</small></div><button class="secondary mini" onclick="editDesc(${i})">Opis</button><button class="danger mini" onclick="deleteMaterial(${i})">Izbriši</button></div>`;
+  }).join("") || '<p class="muted">Ni materialov.</p>';
+  select.innerHTML = data.materials.map((m, i) => `<option value="${i}">${esc(m.name)}</option>`).join("");
+  const idx = previousName ? data.materials.findIndex(m => m.name === previousName) : -1;
+  if (idx >= 0) select.value = String(idx);
+  renderColorAdmin();
+}
+
+function renderColorAdmin() {
+  const i = +$("colorMaterial").value || 0;
+  const m = data.materials[i];
+  $("colorAdminList").innerHTML = m ? m.colors.map((c, j) => {
+    const on = c.available !== false;
+    return `<div class="admin-row${on ? "" : " off"}"><span class="swatch" style="background:${safeHex(c.hex)}"></span><div class="grow"><b>${esc(c.name)}</b><br><small>${esc(c.hex)}</small></div><label class="switch"><input type="checkbox" ${on ? "checked" : ""} onchange="toggleStock(${i},${j},this.checked)">Na zalogi</label><button class="danger mini" onclick="deleteColor(${i},${j})">Odstrani</button></div>`;
+  }).join("") || '<p class="muted">Ta material še nima barv.</p>' : "";
+}
+
+window.toggleStock = async (i, j, on) => {
+  const c = data.materials[i]?.colors?.[j];
+  if (!c) return;
+  try {
+    await sbChange("material_colors", "PATCH", { available: on }, `?id=eq.${encodeURIComponent(c.id)}`);
+    c.available = on;
+    writeCache();
+    renderMaterialAdmin();
+    setAdminStatus(`Barva "${c.name}" je ${on ? "na zalogi" : "označena kot razprodana"}. Spremembo vidijo vse naprave.`);
+  } catch (err) {
+    setAdminStatus("Zaloge ni bilo mogoče shraniti: " + err.message, true);
+    renderColorAdmin();
+  }
+};
+
+window.editDesc = async i => {
+  const m = data.materials[i];
+  if (!m) return;
+  const v = prompt("Opis materiala:", m.desc || "");
+  if (v === null) return;
+  try {
+    await sbChange("materials", "PATCH", { description: v }, `?id=eq.${encodeURIComponent(m.id)}`);
+    await syncFromSupabase();
+    setAdminStatus("Opis je shranjen.");
+  } catch (err) {
+    setAdminStatus("Opisa ni bilo mogoče shraniti: " + err.message, true);
+  }
+};
+
+window.deleteMaterial = async i => {
+  const m = data.materials[i];
+  if (!m || !confirm(`Res izbrišem material "${m.name}" in njegove barve?`)) return;
+  try {
+    await sb("material_colors", "DELETE", null, `?material_id=eq.${encodeURIComponent(m.id)}`);
+    await sbChange("materials", "DELETE", null, `?id=eq.${encodeURIComponent(m.id)}`);
+    await syncFromSupabase();
+    setAdminStatus("Material je izbrisan.");
+  } catch (err) {
+    setAdminStatus("Brisanje ni uspelo: " + err.message, true);
+  }
+};
+
+window.deleteColor = async (i, j) => {
+  const c = data.materials[i]?.colors?.[j];
+  if (!c || !confirm(`Odstranim barvo "${c.name}"?`)) return;
+  try {
+    await sbChange("material_colors", "DELETE", null, `?id=eq.${encodeURIComponent(c.id)}`);
+    await syncFromSupabase();
+    setAdminStatus("Barva je odstranjena.");
+  } catch (err) {
+    setAdminStatus("Brisanje barve ni uspelo: " + err.message, true);
+  }
+};
+
+$("colorMaterial").addEventListener("change", renderColorAdmin);
+
+$("addMaterial").onclick = async () => {
+  const n = $("newMaterial").value.trim();
+  if (!n) return;
+  if (data.materials.some(m => m.name.toLowerCase() === n.toLowerCase())) return alert("Ta material že obstaja.");
+  const btn = $("addMaterial");
+  btn.disabled = true;
+  try {
+    await sbChange("materials", "POST", { name: n, description: "", sort_order: data.materials.length + 1 });
+    $("newMaterial").value = "";
+    await syncFromSupabase();
+    setAdminStatus(`Material "${n}" je dodan.`);
+  } catch (err) {
+    setAdminStatus("Napaka pri dodajanju materiala: " + err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("addColor").onclick = async () => {
+  const i = +$("colorMaterial").value;
+  const n = $("newColorName").value.trim();
+  const h = safeHex($("newColorHex").value);
+  const m = data.materials[i];
+  if (!m || !n) return alert("Vnesi ime barve.");
+  if (m.colors.some(c => c.name.toLowerCase() === n.toLowerCase())) return alert("Ta barva že obstaja za izbrani material.");
+  const btn = $("addColor");
+  btn.disabled = true;
+  try {
+    await sbChange("material_colors", "POST", { material_id: m.id, color_name: n, color_hex: h, available: true });
+    $("newColorName").value = "";
+    await syncFromSupabase();
+    const idx = data.materials.findIndex(item => String(item.id) === String(m.id));
+    if (idx >= 0) $("colorMaterial").value = String(idx);
+    renderColorAdmin();
+    setAdminStatus(`Barva "${n}" je shranjena in vidna na vseh napravah.`);
+  } catch (err) {
+    setAdminStatus("Napaka pri shranjevanju barve: " + err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------------------------------------------------------------------
+// Naročila (samo admin)
+// ---------------------------------------------------------------------
+async function fetchOrdersFromSupabase() {
+  if (!isAdmin()) return;
+  try {
+    const rows = await sb("orders", "GET", null, "?select=*&order=created_at.desc");
+    data.orders = rows.map(o => ({
+      id: o.id,
+      name: o.customer_name || o.name || "Neznano",
+      material: o.material_name || "",
+      colors: o.color_name ? [o.color_name] : [],
+      qty: o.quantity || 1,
+      url: o.model_name || o.model_url || "",
+      notes: o.notes || "",
+      date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI") : "",
+      status: o.status || "Novo"
+    }));
+    renderOrders();
+  } catch (err) {
+    console.error("Naročil ni bilo mogoče naložiti:", err);
+    const el = $("dashboardStatus");
+    if (el) { el.textContent = "Naročil ni bilo mogoče naložiti: " + err.message; el.className = "status show err"; }
+  }
+}
+
+function renderOrders() {
+  const html = data.orders.length ? data.orders.map(o => {
+    const status = ["Novo", "V obdelavi", "Končano"].includes(o.status) ? o.status : "Novo";
+    const link = safeUrl(o.url);
+    const model = link
+      ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Odpri model</a>`
+      : `Model: ${esc(o.url || "–")}`;
+    return `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · ${model}</p><p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><div class="inline" style="margin-top:9px;flex-wrap:wrap"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)" style="max-width:190px"><option ${status === "Novo" ? "selected" : ""}>Novo</option><option ${status === "V obdelavi" ? "selected" : ""}>V obdelavi</option><option ${status === "Končano" ? "selected" : ""}>Končano</option></select></div></div>`;
+  }).join("") : '<p class="muted">Naročil še ni.</p>';
+  $("ordersList").innerHTML = html;
+  const dashboardOrders = $("dashboardOrders");
+  if (dashboardOrders) dashboardOrders.innerHTML = html;
+}
+
+window.updateOrderStatus = async (id, status) => {
+  const el = $("dashboardStatus");
+  try {
+    await sbChange("orders", "PATCH", { status }, `?id=eq.${encodeURIComponent(id)}`);
+    const order = data.orders.find(o => String(o.id) === String(id));
+    if (order) order.status = status;
+    renderOrders();
+    el.textContent = "Status naročila je shranjen."; el.className = "status show ok";
+  } catch (err) {
+    el.textContent = "Statusa ni bilo mogoče shraniti: " + err.message; el.className = "status show err";
+    await fetchOrdersFromSupabase();
+  }
+};
+
+// ---------------------------------------------------------------------
+// Prijava, admin pogled
+// ---------------------------------------------------------------------
+let afterLogin = null;
+function openLogin(cb) {
+  afterLogin = cb || null;
+  $("loginStatus").className = "status";
+  $("loginEmail").value = (session && session.email) || localStorage.getItem("timprintsEmail") || "";
+  $("loginDialog").showModal();
+  ($("loginEmail").value ? $("loginPass") : $("loginEmail")).focus();
+}
+$("loginCancel").onclick = () => $("loginDialog").close();
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  const btn = $("loginSubmit");
+  btn.disabled = true;
+  try {
+    const email = $("loginEmail").value.trim();
+    saveSession(await authRequest("password", { email, password: $("loginPass").value }));
+    try { localStorage.setItem("timprintsEmail", email); } catch (_) {}
+    $("loginPass").value = "";
+    $("loginDialog").close();
+    refreshAuthUi();
+    if (afterLogin) afterLogin();
+  } catch (err) {
+    const el = $("loginStatus");
+    el.textContent = /invalid login/i.test(err.message) ? "Napačen e-mail ali geslo." : err.message;
+    el.className = "status show err";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+function refreshAuthUi() {
+  const on = isAdmin();
+  $("dashboardContent").classList.toggle("hidden", !on);
+  $("dashboardLoginBtn").textContent = on ? "Odjavi se" : "Prijava";
+  $("adminWho").textContent = on ? "Prijavljen kot " + (session.email || "admin") + "." : "Nisi prijavljen.";
+  if (on) fetchOrdersFromSupabase();
+}
+
+function showPublic() {
+  $("adminView").classList.add("hidden");
+  $("publicView").classList.remove("hidden");
+  syncFromSupabase();
+  loadRemoteCopy();
+}
+function showAdmin() {
+  $("publicView").classList.add("hidden");
+  $("adminView").classList.remove("hidden");
+  renderMaterialAdmin();
+  renderOrders();
+  renderCopyEditor();
+  window.scrollTo(0, 0);
+  syncFromSupabase();
+  fetchOrdersFromSupabase();
+}
+
+$("adminOpen").onclick = e => {
+  e.preventDefault();
+  if (isAdmin()) showAdmin(); else openLogin(showAdmin);
+};
+$("backPublic").onclick = showPublic;
+$("logoutBtn").onclick = () => { saveSession(null); showPublic(); refreshAuthUi(); };
+$("dashboardLoginBtn").onclick = () => {
+  if (isAdmin()) { saveSession(null); refreshAuthUi(); }
+  else openLogin();
+};
+$("dashboardRefresh").onclick = fetchOrdersFromSupabase;
+
+// ---------------------------------------------------------------------
+// Oddaja naročila
+// ---------------------------------------------------------------------
+$("orderForm").onsubmit = async e => {
+  e.preventDefault();
+  const m = data.materials[selectedMaterial];
+  const chosen = (m?.colors || []).filter(c => c.available !== false && selectedColors.includes(c.name));
+  if (!m || !chosen.length) return alert("Izberi vsaj eno barvo.");
+  const status = $("formStatus"), btn = $("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "Pošiljam ...";
+  try {
+    const orderPayload = {
+      customer_name: $("customer").value.trim(),
+      model_name: $("model").value.trim(),
+      material_id: m.id ?? null,
+      color_id: chosen[0].id ?? null,
+      material_name: m.name,
+      color_name: chosen.map(c => c.name).join(", "),
+      quantity: Number($("quantity").value) || 1,
+      notes: $("notes").value.trim(),
+      status: "Novo"
+    };
+    await sb("orders", "POST", orderPayload, "", "return=minimal");
+    status.className = "status show ok";
+    status.textContent = "Naročilo je uspešno poslano! Hvala.";
+    e.target.reset();
+    selectedColors = [];
+    renderMaterials();
+  } catch (err) {
+    status.className = "status show err";
+    status.textContent = "Naročila ni bilo mogoče poslati: " + err.message;
+  }
+  btn.disabled = false;
+  btn.textContent = siteCopy.submitButton || "Pošlji naročilo";
+};
+
+// ---------------------------------------------------------------------
+// Admin: urejanje besedil
+// ---------------------------------------------------------------------
 function renderCopyEditor() {
   $("copyFields").innerHTML = COPY_FIELDS.map(([key, label, wide]) => {
     const multi = ["heroTitle", "submitNote", "customText", "materialsInfo"].includes(key);
@@ -886,40 +913,36 @@ function renderCopyEditor() {
   });
 }
 
-function renderEditableText(value) {
-  const normalized = String(value ?? "").replace(/\r/g, "").replace(/\\n/g, "\n");
-  const lines = normalized.split("\n");
-  let out = "", bullets = [];
-  const flush = () => {
-    if (bullets.length) {
-      out += '<ul class="site-bullets">' + bullets.map(item => "<li>" + esc(item) + "</li>").join("") + "</ul>";
-      bullets = [];
-    }
-  };
-  lines.forEach(line => {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("• ")) bullets.push(trimmed.slice(2));
-    else { flush(); if (trimmed) out += "<p>" + esc(trimmed) + "</p>"; }
-  });
-  flush();
-  return out;
-}
-
-$("saveCopy").onclick = () => {
-  COPY_FIELDS.forEach(([key]) => { const field = $("copyedit_" + key); if (field) siteCopy[key] = field.value; });
-  localStorage.setItem("printStudioCopy", JSON.stringify(siteCopy));
-  applySiteCopy();
-  alert("Besedila spletne strani so shranjena.");
+$("saveCopy").onclick = async () => {
+  const next = { ...siteCopy };
+  COPY_FIELDS.forEach(([key]) => { const field = $("copyedit_" + key); if (field) next[key] = field.value; });
+  const btn = $("saveCopy");
+  btn.disabled = true;
+  try {
+    await saveRemoteCopy(next);
+    applySiteCopy();
+    alert("Besedila so shranjena in vidna na vseh napravah.");
+  } catch (err) {
+    alert("Besedil ni bilo mogoče shraniti: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
 };
 
-$("resetCopy").onclick = () => {
+$("resetCopy").onclick = async () => {
   if (!confirm("Ponastavim vsa besedila na privzete vrednosti?")) return;
-  siteCopy = { ...DEFAULT_COPY };
-  localStorage.setItem("printStudioCopy", JSON.stringify(siteCopy));
-  renderCopyEditor();
-  applySiteCopy();
+  try {
+    await saveRemoteCopy({ ...DEFAULT_COPY });
+    renderCopyEditor();
+    applySiteCopy();
+  } catch (err) {
+    alert("Ponastavitev ni uspela: " + err.message);
+  }
 };
 
+// ---------------------------------------------------------------------
+// Tema (nastavitev posamezne naprave)
+// ---------------------------------------------------------------------
 const savedTheme = localStorage.getItem("printStudioTheme") || "light";
 document.documentElement.dataset.theme = savedTheme;
 $("themeIcon").textContent = savedTheme === "dark" ? "☀" : "☾";
@@ -930,9 +953,22 @@ $("themeToggle").onclick = () => {
   $("themeIcon").textContent = next === "dark" ? "☀" : "☾";
 };
 
+// ---------------------------------------------------------------------
+// Zagon + samodejno osveževanje (da druge naprave vidijo spremembe)
+// ---------------------------------------------------------------------
 applySiteCopy();
 renderMaterials();
-syncFromSupabase(true);
+refreshAuthUi();
+syncFromSupabase();
+loadRemoteCopy();
+
+function refreshPublic() {
+  if (document.hidden || adminVisible()) return;
+  syncFromSupabase();
+  loadRemoteCopy();
+}
+setInterval(refreshPublic, POLL_MS);
+document.addEventListener("visibilitychange", refreshPublic);
 </script>
 </body>
 </html>
