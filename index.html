@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>print.studio — 3D tisk</title>
+<title>TimPrints — 3D tisk po naročilu</title>
 <style>
 :root{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--blue:#0071e3;--blue-soft:#eef5ff;--shadow:0 12px 35px rgba(0,0,0,.055)}
 :root[data-theme="dark"]{--bg:#151516;--card:#242426;--text:#f5f5f7;--muted:#a1a1a6;--line:#3a3a3c;--blue:#2997ff;--blue-soft:#172b40;--shadow:0 12px 35px rgba(0,0,0,.22)}
@@ -29,7 +29,7 @@ main{max-width:1080px;margin:0 auto;padding:48px 22px 80px}.hero{text-align:cent
 .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(245px,.8fr);gap:22px;align-items:start}.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:var(--shadow)}.panel h2{font-size:21px;letter-spacing:-.5px;margin:0 0 7px}.sub{color:var(--muted);font-size:14px;margin:0 0 22px}
 label{display:block;font-size:13px;font-weight:700;margin:18px 0 8px}input,select,textarea{width:100%;border:1px solid #d8d8de;border-radius:11px;padding:13px 14px;font:inherit;font-size:15px;background:#fff;color:var(--text);outline:none}input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #0071e31a}textarea{min-height:88px;resize:vertical}
 .materials{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.material{border:1px solid var(--line);background:#fff;text-align:left;padding:13px;border-radius:13px}.material strong{display:block;font-size:15px}.material small{display:block;color:var(--muted);font-size:11px;font-weight:450;line-height:1.4;margin-top:5px}.material.active{border:2px solid var(--blue);background:var(--blue-soft);padding:12px}
-.colors{display:flex;gap:10px;flex-wrap:wrap}.color-option{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:22px;padding:7px 11px 7px 7px;background:white;cursor:pointer;font-size:13px}.color-option.active{border:2px solid var(--blue);padding:6px 10px 6px 6px;background:var(--blue-soft)}.swatch{width:23px;height:23px;border-radius:50%;border:1px solid #0002;display:inline-block}
+.colors{display:flex;gap:10px;flex-wrap:wrap}.color-option{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:22px;padding:7px 11px 7px 7px;background:white;cursor:pointer;font-size:13px}.color-option.active{border:2px solid var(--blue);padding:6px 10px 6px 6px;background:var(--blue-soft)}.color-option.active:after{content:"✓";font-weight:800;color:var(--blue);margin-left:2px}.swatch{width:23px;height:23px;border-radius:50%;border:1px solid #0002;display:inline-block}
 .submit{width:100%;margin-top:22px;padding:15px}.notice{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 0 0}.side-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:13px}.side-card h3{margin:0 0 8px;font-size:15px}.side-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}.step{display:flex;gap:11px;margin-top:15px;align-items:flex-start}.num{width:25px;height:25px;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:750;flex:none}
 .hidden{display:none!important}.status{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13px;display:none}.status.show{display:block}.status.ok{background:#eaf7ee;color:#176b35}.status.err{background:#fff0ef;color:#a12620}
 .admin-wrap{max-width:1080px;margin:0 auto;padding:35px 22px 80px}.admin-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.admin-section{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}.admin-section h3{margin:0 0 14px}
@@ -61,9 +61,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
 </style>
 </head>
 <body>
-<header><div class="brand" id="siteBrand">print<span>.</span>studio</div><div class="header-actions"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Preklopi svetli ali temni način" title="Preklopi temo"><span id="themeIcon">☾</span></button></div></header>
+<header><div class="brand" id="siteBrand">timprints<span>.</span>si</div><div class="header-actions"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Preklopi svetli ali temni način" title="Preklopi temo"><span id="themeIcon">☾</span></button></div></header>
 <main id="publicView">
-  <section class="hero"><div class="eyebrow" id="copy_heroEyebrow">3D tisk po naročilu</div><h1 id="copy_heroTitle">Tvoja ideja.<br>Naš 3D tisk.</h1><p id="copy_heroSubtitle">Pošlji model, izberi material in barvo. Za ostalo se dogovorimo.</p></section>
+  <section class="hero"><div class="eyebrow" id="copy_heroEyebrow">3D tisk po naročilu</div><h1 id="copy_heroTitle">Tvoja ideja.<br>Naš 3D tisk.</h1><p id="copy_heroSubtitle">Pošlji model, izberi material in eno ali več barv. Za ostalo se dogovorimo.</p></section>
   <div class="layout">
     <section class="panel">
       <h2 id="copy_formTitle">Oddaj naročilo</h2><p class="sub" id="copy_formSubtitle">Izpolni spodnji obrazec in naročilo bo poslano.</p>
@@ -74,7 +74,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
           <button type="button" class="material"><strong>PETG</strong><small>Trpežnejši material za uporabne predmete.</small></button>
           <button type="button" class="material"><strong>TPU</strong><small>Prožen material za mehke in upogljive izdelke.</small></button>
         </div>
-        <label id="copy_colorLabel">Barva</label><div class="colors" id="colors">
+        <label id="copy_colorLabel">Barve (izberi lahko več)</label><div class="colors" id="colors">
           <span class="color-option active"><span class="swatch" style="background:#222222"></span>Črna</span>
           <span class="color-option"><span class="swatch" style="background:#eeeeee"></span>Bela</span>
           <span class="color-option"><span class="swatch" style="background:#d83b3b"></span>Rdeča</span>
@@ -94,7 +94,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
     </section>
     <aside>
       <div class="side-card"><h3 id="copy_stepsTitle">Kako poteka?</h3>
-        <div class="step"><div class="num">1</div><p id="copy_step1">Izberi material in barvo.</p></div>
+        <div class="step"><div class="num">1</div><p id="copy_step1">Izberi material in eno ali več barv.</p></div>
         <div class="step"><div class="num">2</div><p id="copy_step2">Prilepi povezavo do modela.</p></div>
         <div class="step"><div class="num">3</div><p id="copy_step3">Pošlji naročilo. Dogovorimo se za podrobnosti.</p></div>
       </div>
@@ -121,10 +121,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
     <section class="admin-section" style="grid-column:1/-1"><h3>Nastavitve</h3><label for="adminPass">Spremeni lokalno admin geslo</label><div class="inline"><input id="adminPass" type="password" placeholder="Novo geslo"><button class="secondary" id="savePass">Shrani</button></div><p class="notice">Naročila se po povezavi shranjujejo v skupno podatkovno bazo. Nastavitve materialov in besedila se v tej različici še urejajo lokalno.</p></section>
   </div>
 </section>
-<footer class="site-footer"><span id="copy_footer">print.studio · 3D tisk po naročilu</span><a href="#" id="adminOpen" class="footer-admin">Admin</a></footer>
+<footer class="site-footer"><span id="copy_footer">timprints.si · 3D tisk po naročilu</span><a href="#" id="adminOpen" class="footer-admin">Admin</a></footer>
 <script>
 
-// Supabase connection for print.studio v1.5.
+// Supabase connection for TimPrints v1.6.
 // Paste your Project URL and Publishable key below. Never use an sb_secret key here.
 const SUPABASE_URL = "https://ntfghizjgciffxbcqwwy.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xwac4buHavtvu3AKf-Mw7g_Vxo3kvWe";
@@ -165,18 +165,18 @@ const DEFAULT_DATA={
 };
 let data;try{data=JSON.parse(localStorage.getItem("printStudioData"))||DEFAULT_DATA}catch(e){data=DEFAULT_DATA}
 const save=()=>localStorage.setItem("printStudioData",JSON.stringify(data));
-let selectedMaterial=0,selectedColor=0;
+let selectedMaterial=0,selectedColors=[];
 const $=id=>document.getElementById(id);
 function renderMaterials(){
  $("materials").innerHTML="";
- data.materials.forEach((m,i)=>{let b=document.createElement("button");b.type="button";b.className="material"+(i===selectedMaterial?" active":"");b.innerHTML=`<strong>${esc(m.name)}</strong><small>${esc(m.desc||"")}</small>`;b.onclick=()=>{selectedMaterial=i;selectedColor=0;renderMaterials();renderColors()};$("materials").append(b)});
+ data.materials.forEach((m,i)=>{let b=document.createElement("button");b.type="button";b.className="material"+(i===selectedMaterial?" active":"");b.innerHTML=`<strong>${esc(m.name)}</strong><small>${esc(m.desc||"")}</small>`;b.onclick=()=>{selectedMaterial=i;selectedColors=[];renderMaterials();renderColors()};$("materials").append(b)});
  renderColors();
 }
 function renderColors(){
  const m=data.materials[selectedMaterial];$("colors").innerHTML="";
  $("noColors").classList.toggle("hidden",!!(m&&m.colors.length));
  if(!m)return;
- m.colors.forEach((c,i)=>{let b=document.createElement("button");b.type="button";b.className="color-option"+(i===selectedColor?" active":"");b.innerHTML=`<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}`;b.onclick=()=>{selectedColor=i;renderColors()};$("colors").append(b)});
+ m.colors.forEach((c,i)=>{let b=document.createElement("button");b.type="button";b.className="color-option"+(selectedColors.includes(i)?" active":"");b.innerHTML=`<span class="swatch" style="background:${safeHex(c.hex)}"></span>${esc(c.name)}`;b.setAttribute("aria-pressed", selectedColors.includes(i) ? "true" : "false");b.onclick=()=>{selectedColors=selectedColors.includes(i)?selectedColors.filter(x=>x!==i):[...selectedColors,i];renderColors()};$("colors").append(b)});
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function safeHex(s){return /^#[0-9a-f]{6}$/i.test(s)?s:"#888888"}
@@ -196,7 +196,7 @@ window.editDesc=i=>{let v=prompt("Opis materiala:",data.materials[i].desc||"");i
 window.deleteMaterial=i=>{if(confirm("Res izbrišem material in njegove barve?")){data.materials.splice(i,1);selectedMaterial=0;save();renderAdmin();renderMaterials()}};
 window.deleteColor=(i,j)=>{data.materials[i].colors.splice(j,1);save();renderAdmin();renderMaterials()};
 function renderOrders(){
- $("ordersList").innerHTML=data.orders.length?data.orders.slice().reverse().map((o,rev)=>{let i=data.orders.length-1-rev;return `<div class="order"><b>${esc(o.name)}</b> · ${esc(o.material)} / ${esc(o.color)}<p>Količina: ${o.qty} · <a href="${esc(o.url)}" target="_blank" rel="noopener">Odpri model</a></p><p>${esc(o.notes||"Brez opomb")} · ${esc(o.date)}</p><div class="inline"><select onchange="setOrderStatus(${i},this.value)"><option ${o.status==="Novo"?"selected":""}>Novo</option><option ${o.status==="V obdelavi"?"selected":""}>V obdelavi</option><option ${o.status==="Zaključeno"?"selected":""}>Zaključeno</option></select><button class="danger mini" onclick="deleteOrder(${i})">Izbriši</button></div></div>`}).join(""):'<p class="muted">Naročil še ni.</p>';
+ $("ordersList").innerHTML=data.orders.length?data.orders.slice().reverse().map((o,rev)=>{let i=data.orders.length-1-rev;return `<div class="order"><b>${esc(o.name)}</b> · ${esc(o.material)} / ${esc(Array.isArray(o.colors)?o.colors.join(", "):(o.color||""))}<p>Količina: ${o.qty} · <a href="${esc(o.url)}" target="_blank" rel="noopener">Odpri model</a></p><p>${esc(o.notes||"Brez opomb")} · ${esc(o.date)}</p><div class="inline"><select onchange="setOrderStatus(${i},this.value)"><option ${o.status==="Novo"?"selected":""}>Novo</option><option ${o.status==="V obdelavi"?"selected":""}>V obdelavi</option><option ${o.status==="Zaključeno"?"selected":""}>Zaključeno</option></select><button class="danger mini" onclick="deleteOrder(${i})">Izbriši</button></div></div>`}).join(""):'<p class="muted">Naročil še ni.</p>';
 }
 window.setOrderStatus=(i,v)=>{data.orders[i].status=v;save()};
 window.deleteOrder=i=>{if(confirm("Izbrišem naročilo?")){data.orders.splice(i,1);save();renderOrders()}};
@@ -208,8 +208,9 @@ $("backPublic").onclick=()=>{$("adminView").classList.add("hidden");$("publicVie
 $("savePass").onclick=()=>{let p=$("adminPass").value;if(p.length<4)return alert("Geslo naj ima vsaj 4 znake.");localStorage.setItem("printStudioPass",p);$("adminPass").value="";alert("Geslo shranjeno.")};
 $("orderForm").onsubmit=async e=>{
  e.preventDefault();
- let m=data.materials[selectedMaterial],c=m?.colors[selectedColor];
- if(!m||!c)return alert("Izberi material in barvo.");
+ let m=data.materials[selectedMaterial];
+ let selectedColorNames=(m?.colors||[]).filter((c,i)=>selectedColors.includes(i)).map(c=>c.name);
+ if(!m||!selectedColorNames.length)return alert("Izberi vsaj eno barvo.");
  const status=$("formStatus"),btn=$("submitBtn");
  btn.disabled=true;btn.textContent="Pošiljam ...";
  try{
@@ -226,13 +227,13 @@ $("orderForm").onsubmit=async e=>{
      material_id:null,
      color_id:null,
      quantity:Number($("quantity").value)||1,
-     notes:[`Material: ${m.name}`,`Barva: ${c.name}`,$("notes").value.trim()].filter(Boolean).join("\n"),
+     notes:[`Material: ${m.name}`,`Barve: ${selectedColorNames.join(", ")}`,$("notes").value.trim()].filter(Boolean).join("\n"),
      status:"Novo"
    };
    await supabaseRequest("orders","POST",orderPayload);
    status.className="status show ok";
    status.textContent="Naročilo je uspešno poslano! Hvala.";
-   e.target.reset();selectedMaterial=0;selectedColor=0;renderMaterials();
+   e.target.reset();selectedMaterial=0;selectedColors=[];renderMaterials();
  }catch(err){
    status.className="status show err";
    status.textContent="Naročila ni bilo mogoče poslati: "+err.message;
@@ -243,13 +244,13 @@ $("orderForm").onsubmit=async e=>{
 const DEFAULT_COPY = {
   heroEyebrow:"3D tisk po naročilu",
   heroTitle:"Tvoja ideja.\nNaš 3D tisk.",
-  heroSubtitle:"Pošlji model, izberi material in barvo. Za ostalo se dogovorimo.",
+  heroSubtitle:"Pošlji model, izberi material in eno ali več barv. Za ostalo se dogovorimo.",
   formTitle:"Oddaj naročilo",
   formSubtitle:"Izpolni spodnji obrazec in naročilo bo poslano.",
   nameLabel:"Tvoje ime",
   namePlaceholder:"Npr. Tim",
   materialLabel:"Material",
-  colorLabel:"Barva",
+  colorLabel:"Barve (izberi lahko več)",
   modelLabel:"Povezava do 3D-modela",
   modelPlaceholder:"https://...",
   sizeLimit:"Največja velikost modela: 25 × 25 × 25 cm.",
@@ -259,7 +260,7 @@ const DEFAULT_COPY = {
   submitButton:"Pošlji naročilo",
   submitNote:"Po oddaji prejmem tvoje naročilo na e-mail in se ti oglasim glede podrobnosti.",
   stepsTitle:"Kako poteka?",
-  step1:"Izberi material in barvo.",
+  step1:"Izberi material in eno ali več barv.",
   step2:"Prilepi povezavo do modela.",
   step3:"Pošlji naročilo. Dogovorimo se za podrobnosti.",
   materialsTitle:"Materiali",
@@ -268,9 +269,9 @@ const DEFAULT_COPY = {
   adminPrompt:"Vnesi admin geslo:",
   customTitle:"Po meri",
   customText:"Če nisi prepričan glede materiala ali modela, napiši opombo in se dogovorimo.",
-  footer:"print.studio · 3D tisk po naročilu",
-  brandBefore:"print",
-  brandAfter:"studio"
+  footer:"timprints.si · 3D tisk po naročilu",
+  brandBefore:"timprints",
+  brandAfter:"si"
 };
 let siteCopy;
 try { siteCopy = {...DEFAULT_COPY, ...(JSON.parse(localStorage.getItem("printStudioCopy")) || {})}; }
