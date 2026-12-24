@@ -98,6 +98,36 @@ body.xmas header::after{content:"";position:absolute;left:0;right:0;bottom:-10px
 @keyframes xlights{from{opacity:.5}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){body.xmas header::after{animation:none}}
 #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+#sizeModes .color-option{padding:9px 14px}
+#sizeModes .color-option.active{padding:8px 13px}
+.oc-filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.oc-filter{padding:7px 13px;font-size:13px;border-radius:20px;background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.oc-filter.active{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
+.oc{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.oc-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.oc-name{font-size:17px}
+.oc-date{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.oc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin:14px 0 0}
+.oc-grid .wide{grid-column:1/-1}
+.oc-grid dt{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.oc-grid dd{margin:0;font-size:14px;word-break:break-word}
+.oc-notes{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;white-space:pre-wrap}
+.oc-foot{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.oc-foot select{max-width:180px}
+.st{border-radius:20px;padding:3px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.st-novo{background:var(--blue-soft);color:var(--blue)}
+.st-obdelavi{background:#fff6e0;color:#7a5200}
+.st-koncano{background:#eaf7ee;color:#176b35}
+:root[data-theme="dark"] .st-obdelavi{background:#3d3217;color:#ffd98a}
+:root[data-theme="dark"] .st-koncano{background:#183b28;color:#a6e3ba}
+.dot-wrap{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
+.swatch.dot{width:14px;height:14px}
+@media(max-width:600px){.oc-grid{grid-template-columns:1fr}}
+.field-row.builtin{grid-template-columns:1fr auto;background:transparent;border-style:dashed}
+.builtin-name{display:flex;gap:8px;align-items:center;font-weight:650;flex-wrap:wrap}
+.tag{border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700;background:var(--blue-soft);color:var(--blue)}
+.tag.custom{background:#eaf7ee;color:#176b35}
+:root[data-theme="dark"] .tag.custom{background:#183b28;color:#a6e3ba}
 </style>
 </head>
 <body>
@@ -109,12 +139,18 @@ body.xmas header::after{content:"";position:absolute;left:0;right:0;bottom:-10px
     <section class="panel">
       <h2 id="copy_formTitle">Oddaj naročilo</h2><p class="sub" id="copy_formSubtitle">Izpolni spodnji obrazec in naročilo bo poslano.</p>
       <form id="orderForm">
+        <div id="formFields">
+        <div class="fblock" data-block="name">
         <label for="customer" id="copy_nameLabel">Tvoje ime</label><input id="customer" name="Ime" placeholder="Npr. Tim" required>
+        </div>
+        <div class="fblock" data-block="material">
         <label id="copy_materialLabel">Material</label><div class="materials" id="materials">
           <button type="button" class="material active"><strong>PLA</strong><small>Za vsakodnevne modele, enostaven za tisk.</small></button>
           <button type="button" class="material"><strong>PETG</strong><small>Trpežnejši material za uporabne predmete.</small></button>
           <button type="button" class="material"><strong>TPU</strong><small>Prožen material za mehke in upogljive izdelke.</small></button>
         </div>
+        </div>
+        <div class="fblock" data-block="colors">
         <label id="copy_colorLabel">Barve (izberi lahko več)</label><div class="colors" id="colors">
           <span class="color-option active"><span class="swatch" style="background:#222222"></span>Črna</span>
           <span class="color-option"><span class="swatch" style="background:#eeeeee"></span>Bela</span>
@@ -122,22 +158,37 @@ body.xmas header::after{content:"";position:absolute;left:0;right:0;bottom:-10px
           <span class="color-option"><span class="swatch" style="background:#3478c8"></span>Modra</span>
           <span class="color-option"><span class="swatch" style="background:#3a9a62"></span>Zelena</span>
         </div><div id="noColors" class="notice hidden">Za ta material trenutno ni dodanih barv.</div><p class="notice" id="copy_colorHint"></p><div class="status" id="colorLimitMsg" role="status" style="margin-top:8px"></div>
+        </div>
+        <div class="fblock" data-block="model">
         <label for="model" id="copy_modelLabel">Povezava do 3D-modela</label><input id="model" name="Povezava do modela" type="url" placeholder="https://..." required>
         <p class="notice" id="copy_modelLinks" style="margin:8px 0 0"></p>
         <p class="notice size-limit" id="copy_sizeLimit">Največja velikost modela: <strong>25 × 25 × 25 cm</strong>.</p>
+        </div>
+        <div class="fblock" data-block="size">
         <div id="sizeGroup">
-          <label id="copy_sizeTitle">Velikost modela (neobvezno)</label>
-          <div class="size-row">
-            <div><label class="sublabel" for="sizeW" id="copy_widthLabel">Širina (cm)</label><input id="sizeW" type="number" min="0" step="any" inputmode="decimal"></div>
-            <div><label class="sublabel" for="sizeH" id="copy_heightLabel">Višina (cm)</label><input id="sizeH" type="number" min="0" step="any" inputmode="decimal"></div>
-            <div><label class="sublabel" for="sizeD" id="copy_depthLabel">Debelina (cm)</label><input id="sizeD" type="number" min="0" step="any" inputmode="decimal"></div>
+          <label id="copy_sizeTitle">Velikost modela</label>
+          <div class="colors" id="sizeModes">
+            <button type="button" class="color-option active" id="sizeOriginalBtn" aria-pressed="true">Original velikost</button>
+            <button type="button" class="color-option" id="sizeCustomBtn" aria-pressed="false">Po meri</button>
+          </div>
+          <div id="sizeCustomFields" class="hidden" style="margin-top:12px">
+            <div class="size-row">
+              <div><label class="sublabel" for="sizeW" id="copy_widthLabel">Širina (cm)</label><input id="sizeW" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div><label class="sublabel" for="sizeH" id="copy_heightLabel">Višina (cm)</label><input id="sizeH" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div><label class="sublabel" for="sizeD" id="copy_depthLabel">Debelina (cm)</label><input id="sizeD" type="number" min="0" step="any" inputmode="decimal"></div>
+            </div>
           </div>
         </div>
+        </div>
+        <div class="fblock" data-block="quantity">
         <div class="inline">
           <div style="flex:1"><label for="quantity" id="copy_quantityLabel">Količina</label><input id="quantity" name="Količina" type="number" min="1" value="1" required></div>
         </div>
-        <div id="customFields"></div>
+        </div>
+        <div class="fblock" data-block="notes">
         <label for="notes" id="copy_notesLabel">Dodatne opombe <span class="muted">(neobvezno)</span></label><textarea id="notes" name="Opombe" placeholder="Npr. dimenzije, posebne želje ..."></textarea>
+        </div>
+        </div>
         <button class="primary submit" type="submit" id="submitBtn">Pošlji naročilo</button>
         <p class="notice" id="copy_submitNote">Po oddaji prejmem tvoje naročilo na e-mail in se ti oglasim glede podrobnosti.</p>
         <div class="status" id="formStatus" role="status"></div>
@@ -161,8 +212,8 @@ body.xmas header::after{content:"";position:absolute;left:0;right:0;bottom:-10px
     <section class="admin-section"><h3>Dodaj barvo</h3><label for="colorMaterial">Material</label><select id="colorMaterial"></select><label for="newColorName">Ime barve</label><input id="newColorName" placeholder="Npr. Mat črna"><label for="newColorHex">Odtenek</label><input id="newColorHex" type="color" value="#222222" style="height:46px;padding:4px"><button class="primary" id="addColor" style="width:100%;margin-top:14px">Dodaj barvo</button><div id="colorAdminList" style="margin-top:14px"></div><div class="status" id="adminStatus" role="status"></div></section>
     <section class="admin-section" style="grid-column:1/-1"><h3>Naročila</h3><div id="ordersList" class="muted">Naročil še ni.</div></section>
     <section class="admin-section" style="grid-column:1/-1">
-      <h3 style="margin-bottom:5px">Dodatna polja obrazca</h3>
-      <p class="muted" style="margin:0 0 14px;font-size:13px">Dodaj svoja polja v obrazec za naročilo (npr. »Za kaj bo uporabljen model?«). Odgovori se shranijo ob naročilu in pridejo v e-mail.</p>
+      <h3 style="margin-bottom:5px">Razporeditev in dodatna polja obrazca</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:13px">S puščicama ↑ ↓ določiš vrstni red vseh polj v obrazcu (vgrajenih in svojih). S »+ Dodaj polje« dodaš novo polje (npr. »Za kaj bo uporabljen model?«). Odgovori se shranijo ob naročilu in pridejo v e-mail.</p>
       <div id="fieldsAdminList"></div>
       <div class="copy-actions"><button class="secondary" id="addField" type="button">+ Dodaj polje</button><button class="primary" id="saveFields" type="button">Shrani polja</button></div>
       <div class="status" id="fieldsStatus" role="status"></div>
@@ -391,7 +442,10 @@ const DEFAULT_COPY = {
   sizeLimit: "Največja velikost modela: 25 × 25 × 25 cm.",
   xmas: "da",
   sizeShow: "da",
-  sizeTitle: "Velikost modela (neobvezno)",
+  sizeTitle: "Velikost modela",
+  sizeOriginalLabel: "Original velikost",
+  sizeCustomLabel: "Po meri",
+  sizeCustomEmpty: "Vpiši vsaj eno mero ali izberi »Original velikost«.",
   widthLabel: "Širina ({unit})",
   heightLabel: "Višina ({unit})",
   depthLabel: "Debelina ({unit})",
@@ -449,6 +503,9 @@ const COPY_FIELDS = [
   ["xmas", "Božična tema za vse obiskovalce (da / ne)"],
   ["sizeShow", "Prikaži polje za velikost (da / ne)"],
   ["sizeTitle", "Naslov polja za velikost"],
+  ["sizeOriginalLabel", "Napis izbire »original«"],
+  ["sizeCustomLabel", "Napis izbire »po meri«"],
+  ["sizeCustomEmpty", "Opozorilo, če pri »po meri« ni vpisana nobena mera", "full"],
   ["widthLabel", "Oznaka širine ({unit} = enota mer)"],
   ["heightLabel", "Oznaka višine"],
   ["depthLabel", "Oznaka debeline"],
@@ -507,6 +564,8 @@ function applySiteCopy() {
   $("notes").placeholder = siteCopy.notesPlaceholder;
   $("noColors").textContent = siteCopy.noColors;
   $("copy_colorHint").textContent = fmt(siteCopy.colorHint);
+  $("sizeOriginalBtn").textContent = fmt(siteCopy.sizeOriginalLabel);
+  $("sizeCustomBtn").textContent = fmt(siteCopy.sizeCustomLabel);
   $("sizeGroup").classList.toggle("hidden", String(siteCopy.sizeShow || "da").trim().toLowerCase() === "ne");
   if (!$("submitBtn").disabled) $("submitBtn").textContent = siteCopy.submitButton;
   renderColors();
@@ -916,7 +975,7 @@ async function fetchOrdersFromSupabase() {
       qty: o.quantity || 1,
       url: o.model_name || o.model_url || "",
       notes: o.notes || "",
-      date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI") : "",
+      date: o.created_at ? new Date(o.created_at).toLocaleString("sl-SI", { dateStyle: "medium", timeStyle: "short" }) : "",
       status: o.status || "Novo",
       extra: Array.isArray(o.extra) ? o.extra : []
     }));
@@ -928,15 +987,55 @@ async function fetchOrdersFromSupabase() {
   }
 }
 
+const ORDER_STATUSES = ["Novo", "V obdelavi", "Končano"];
+let orderFilter = "Vsa";
+const normStatus = st => ORDER_STATUSES.includes(st) ? st : "Novo";
+const statusClass = st => ({ "Novo": "st-novo", "V obdelavi": "st-obdelavi", "Končano": "st-koncano" }[st] || "st-novo");
+
+function colorDots(materialName, colorStr) {
+  const mat = data.materials.find(m => m.name === materialName);
+  const all = data.materials.flatMap(m => m.colors);
+  return String(colorStr || "").split(",").map(x => x.trim()).filter(Boolean).map(name => {
+    const c = (mat && mat.colors.find(x => x.name === name)) || all.find(x => x.name === name);
+    return `<span class="dot-wrap"><span class="swatch dot" style="background:${safeHex(c && c.hex)}"></span>${esc(name)}</span>`;
+  }).join("");
+}
+
+function orderCard(o) {
+  const status = normStatus(o.status);
+  const link = safeUrl(o.url);
+  let host = "";
+  try { host = new URL(link).hostname.replace(/^www\./, ""); } catch (_) {}
+  const model = link
+    ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Odpri model ↗</a> <span class="muted">${esc(host)}</span>`
+    : esc(o.url || "–");
+  const extras = (o.extra || []).map(e => `<div><dt>${esc(e.label)}</dt><dd>${esc(e.value)}</dd></div>`).join("");
+  const options = ORDER_STATUSES.map(st => `<option${st === status ? " selected" : ""}>${st}</option>`).join("");
+  return `<div class="oc">
+    <div class="oc-head"><div><b class="oc-name">${esc(o.name)}</b><span class="oc-date">${esc(o.date)}</span></div><span class="st ${statusClass(status)}">${esc(status)}</span></div>
+    <dl class="oc-grid">
+      <div><dt>Material</dt><dd>${esc(o.material || "–")}</dd></div>
+      <div><dt>Barve</dt><dd>${colorDots(o.material, (o.colors || []).join(", ")) || "–"}</dd></div>
+      <div><dt>Količina</dt><dd>${esc(o.qty)}</dd></div>
+      ${extras}
+      <div class="wide"><dt>Model</dt><dd>${model}</dd></div>
+      <div class="wide"><dt>Opombe</dt><dd>${o.notes ? `<div class="oc-notes">${esc(o.notes)}</div>` : '<span class="muted">Brez opomb</span>'}</dd></div>
+    </dl>
+    <div class="oc-foot"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)">${options}</select><button type="button" class="danger mini" onclick="deleteOrder('${esc(o.id)}')" style="margin-left:auto">Izbriši</button></div>
+  </div>`;
+}
+
+window.setOrderFilter = f => { orderFilter = f; renderOrders(); };
+
 function renderOrders() {
-  const html = data.orders.length ? data.orders.map(o => {
-    const status = ["Novo", "V obdelavi", "Končano"].includes(o.status) ? o.status : "Novo";
-    const link = safeUrl(o.url);
-    const model = link
-      ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Odpri model</a>`
-      : `Model: ${esc(o.url || "–")}`;
-    return `<div class="order"><b>${esc(o.name)}</b>${o.material ? ` · ${esc(o.material)}` : ""}${o.colors?.length ? ` / ${esc(o.colors.join(", "))}` : ""}<p>Količina: ${esc(o.qty)} · ${model}</p>${(o.extra || []).length ? `<p>${o.extra.map(e => esc(e.label) + ": " + esc(e.value)).join(" · ")}</p>` : ""}<p>${esc(o.notes || "Brez opomb")} · ${esc(o.date)}</p><div class="inline" style="margin-top:9px;flex-wrap:wrap"><label style="margin:0">Status:</label><select aria-label="Status naročila" onchange="updateOrderStatus('${esc(o.id)}', this.value)" style="max-width:190px"><option ${status === "Novo" ? "selected" : ""}>Novo</option><option ${status === "V obdelavi" ? "selected" : ""}>V obdelavi</option><option ${status === "Končano" ? "selected" : ""}>Končano</option></select><button type="button" class="danger mini" onclick="deleteOrder('${esc(o.id)}')" style="margin-left:auto">Izbriši</button></div></div>`;
-  }).join("") : '<p class="muted">Naročil še ni.</p>';
+  const counts = { "Vsa": data.orders.length };
+  ORDER_STATUSES.forEach(st => { counts[st] = data.orders.filter(o => normStatus(o.status) === st).length; });
+  const filters = '<div class="oc-filters">' + ["Vsa", ...ORDER_STATUSES].map(f =>
+    `<button type="button" class="oc-filter${orderFilter === f ? " active" : ""}" onclick="setOrderFilter('${f}')">${f} (${counts[f]})</button>`).join("") + "</div>";
+  const list = data.orders.filter(o => orderFilter === "Vsa" || normStatus(o.status) === orderFilter);
+  const cards = list.length ? list.map(orderCard).join("")
+    : `<p class="muted">${data.orders.length ? "V tej kategoriji ni naročil." : "Naročil še ni."}</p>`;
+  const html = filters + cards;
   $("ordersList").innerHTML = html;
   const dashboardOrders = $("dashboardOrders");
   if (dashboardOrders) dashboardOrders.innerHTML = html;
@@ -1025,6 +1124,7 @@ function showAdmin() {
   renderMaterialAdmin();
   renderOrders();
   editFields = JSON.parse(JSON.stringify(customFields));
+  editOrder = normalizeOrder(formOrder, customFields);
   renderFieldsAdmin();
   renderCopyEditor();
   window.scrollTo(0, 0);
@@ -1057,31 +1157,66 @@ $("ordersOpen").onclick = e => {
 // Dodatna polja obrazca (urejajo se v admin načinu, shranjena v site_settings)
 // ---------------------------------------------------------------------
 const FIELD_TYPES = [["text", "Besedilo"], ["number", "Število"], ["textarea", "Daljše besedilo"], ["select", "Izbira s seznama"], ["checkbox", "Potrditveno polje"]];
+const DEFAULT_ORDER = ["name", "material", "colors", "model", "size", "quantity", "notes"];
+const BUILTIN_COPY = { name: "nameLabel", material: "materialLabel", colors: "colorLabel", model: "modelLabel", size: "sizeTitle", quantity: "quantityLabel", notes: "notesLabel" };
 let customFields = [];
-try { const c = JSON.parse(localStorage.getItem("timprintsFields")); if (Array.isArray(c)) customFields = c; } catch (_) {}
-let lastFieldsJson = JSON.stringify(customFields);
-let editFields = [];
+let formOrder = DEFAULT_ORDER.slice();
+let lastFieldsJson = "";
+let editFields = [], editOrder = [];
+
+function normalizeOrder(order, fields) {
+  const valid = new Set([...DEFAULT_ORDER, ...fields.map(f => f.id)]);
+  const out = [];
+  (order || []).forEach(id => { if (valid.has(id) && !out.includes(id)) out.push(id); });
+  DEFAULT_ORDER.forEach(id => { if (!out.includes(id)) out.push(id); });
+  fields.forEach(f => { if (!out.includes(f.id)) out.push(f.id); });
+  return out;
+}
+function setFields(raw) {
+  const p = JSON.parse(raw);
+  const fields = Array.isArray(p) ? p : (p && Array.isArray(p.fields) ? p.fields : []);
+  customFields = fields;
+  formOrder = normalizeOrder(Array.isArray(p) ? null : p && p.order, fields);
+  lastFieldsJson = raw;
+}
+try { const c = localStorage.getItem("timprintsFields"); if (c) setFields(c); } catch (_) {}
+const builtinName = id => fmt(siteCopy[BUILTIN_COPY[id]] || id).replace(/\s*\(neobvezno\)\s*/i, "").trim();
 
 const optionsList = f => String(f.options || "").split(/[,\n]/).map(x => x.trim()).filter(Boolean);
 const newFieldId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
+function applyFormOrder() {
+  const root = $("formFields");
+  if (!root) return;
+  const blocks = [...root.children];
+  const byId = new Map(blocks.map(b => [b.dataset.block, b]));
+  const ordered = [], seen = new Set();
+  formOrder.forEach(id => { if (byId.has(id) && !seen.has(id)) { ordered.push(byId.get(id)); seen.add(id); } });
+  blocks.forEach(b => { if (!seen.has(b.dataset.block)) ordered.push(b); });
+  ordered.forEach(b => root.append(b));
+}
+
 function renderCustomFields() {
-  const box = $("customFields");
-  if (!box) return;
+  const root = $("formFields");
+  if (!root) return;
   const old = {};
-  box.querySelectorAll("[data-fid]").forEach(el => { old[el.dataset.fid] = el.type === "checkbox" ? el.checked : el.value; });
-  box.replaceChildren();
+  root.querySelectorAll("[data-fid]").forEach(el => { old[el.dataset.fid] = el.type === "checkbox" ? el.checked : el.value; });
+  root.querySelectorAll(".fblock[data-custom]").forEach(b => b.remove());
   customFields.forEach(f => {
     const id = "cf_" + f.id;
+    const wrap = document.createElement("div");
+    wrap.className = "fblock";
+    wrap.dataset.block = f.id;
+    wrap.dataset.custom = "1";
     let el;
     if (f.type === "checkbox") {
-      const wrap = document.createElement("label");
-      wrap.className = "check";
+      const lab = document.createElement("label");
+      lab.className = "check";
       el = document.createElement("input");
       el.type = "checkbox";
       el.id = id;
-      wrap.append(el, document.createTextNode(" " + f.label));
-      box.append(wrap);
+      lab.append(el, document.createTextNode(" " + f.label));
+      wrap.append(lab);
     } else {
       const lab = document.createElement("label");
       lab.htmlFor = id;
@@ -1104,20 +1239,41 @@ function renderCustomFields() {
       }
       el.id = id;
       if (f.hint && f.type !== "select") el.placeholder = f.hint;
-      box.append(lab, el);
+      wrap.append(lab, el);
     }
     el.required = !!f.required;
     el.dataset.fid = f.id;
     if (old[f.id] !== undefined) { if (el.type === "checkbox") el.checked = !!old[f.id]; else el.value = old[f.id]; }
+    root.append(wrap);
   });
+  applyFormOrder();
 }
+
+let sizeMode = "original";
+function setSizeMode(mode) {
+  sizeMode = mode;
+  $("sizeOriginalBtn").classList.toggle("active", mode === "original");
+  $("sizeCustomBtn").classList.toggle("active", mode === "custom");
+  $("sizeOriginalBtn").setAttribute("aria-pressed", mode === "original" ? "true" : "false");
+  $("sizeCustomBtn").setAttribute("aria-pressed", mode === "custom" ? "true" : "false");
+  $("sizeCustomFields").classList.toggle("hidden", mode !== "custom");
+}
+$("sizeOriginalBtn").onclick = () => setSizeMode("original");
+$("sizeCustomBtn").onclick = () => setSizeMode("custom");
 
 function collectExtra() {
   const out = [];
-  [["sizeW", "widthLabel"], ["sizeH", "heightLabel"], ["sizeD", "depthLabel"]].forEach(([id, key]) => {
-    const v = $(id).value.trim();
-    if (v && !$("sizeGroup").classList.contains("hidden")) out.push({ label: fmt(siteCopy[key]), value: v });
-  });
+  if (!$("sizeGroup").classList.contains("hidden")) {
+    if (sizeMode === "original") out.push({ label: "Velikost", value: fmt(siteCopy.sizeOriginalLabel) });
+    else {
+      const parts = [["sizeW", "widthLabel"], ["sizeH", "heightLabel"], ["sizeD", "depthLabel"]].map(([id, key]) => {
+        const v = $(id).value.trim();
+        const name = fmt(siteCopy[key]).replace(/\s*\(.*?\)\s*/g, "").trim();
+        return v ? `${name} ${v} ${siteCopy.sizeUnit || "cm"}` : "";
+      }).filter(Boolean);
+      if (parts.length) out.push({ label: "Velikost", value: fmt(siteCopy.sizeCustomLabel) + ": " + parts.join(", ") });
+    }
+  }
   customFields.forEach(f => {
     const el = $("cf_" + f.id);
     if (!el) return;
@@ -1132,10 +1288,7 @@ async function loadRemoteFields() {
     const rows = await sb("site_settings", "GET", null, "?select=value&key=eq.fields&limit=1");
     const raw = rows[0] && rows[0].value;
     if (!raw || raw === lastFieldsJson) return;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return;
-    customFields = parsed;
-    lastFieldsJson = raw;
+    setFields(raw);
     try { localStorage.setItem("timprintsFields", raw); } catch (_) {}
     renderCustomFields();
   } catch (err) {
@@ -1152,89 +1305,118 @@ function fieldsStatus(msg, isErr) {
 function renderFieldsAdmin() {
   const box = $("fieldsAdminList");
   box.replaceChildren();
-  if (!editFields.length) {
-    box.innerHTML = '<p class="muted">Dodatnih polj še ni.</p>';
-    return;
-  }
-  editFields.forEach((f, i) => {
+  editOrder.forEach((id, i) => {
+    const move = d => {
+      const j = i + d;
+      if (j < 0 || j >= editOrder.length) return;
+      [editOrder[i], editOrder[j]] = [editOrder[j], editOrder[i]];
+      renderFieldsAdmin();
+    };
+    const mk = (cls, text, title, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.textContent = text; if (title) b.title = title; b.onclick = fn;
+      return b;
+    };
+    const up = mk("secondary mini", "↑", "Premakni više", () => move(-1));
+    const down = mk("secondary mini", "↓", "Premakni niže", () => move(1));
+    up.disabled = i === 0;
+    down.disabled = i === editOrder.length - 1;
+
+    const f = editFields.find(x => x.id === id);
     const row = document.createElement("div");
-    row.className = "admin-row field-row";
-
-    const label = document.createElement("input");
-    label.value = f.label || "";
-    label.placeholder = "Ime polja (npr. Za kaj bo uporabljen?)";
-    label.oninput = () => { f.label = label.value; };
-
-    const type = document.createElement("select");
-    FIELD_TYPES.forEach(([v, name]) => type.add(new Option(name, v)));
-    type.value = f.type || "text";
-    type.onchange = () => { f.type = type.value; renderFieldsAdmin(); };
-
-    const third = document.createElement("input");
-    if (f.type === "select") {
-      third.placeholder = "Možnosti, ločene z vejico";
-      third.value = f.options || "";
-      third.oninput = () => { f.options = third.value; };
-    } else if (f.type === "checkbox") {
-      third.placeholder = "(ni potrebno)";
-      third.disabled = true;
+    if (!f) {
+      row.className = "admin-row field-row builtin";
+      const nm = document.createElement("div");
+      nm.className = "builtin-name";
+      const t = document.createElement("span");
+      t.textContent = (i + 1) + ". " + builtinName(id);
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "vgrajeno";
+      nm.append(t, tag);
+      const actions = document.createElement("div");
+      actions.className = "inline";
+      actions.append(up, down);
+      row.append(nm, actions);
     } else {
-      third.placeholder = "Primer v polju (neobvezno)";
-      third.value = f.hint || "";
-      third.oninput = () => { f.hint = third.value; };
+      row.className = "admin-row field-row";
+      const label = document.createElement("input");
+      label.value = f.label || "";
+      label.placeholder = "Ime polja (npr. Za kaj bo uporabljen?)";
+      label.oninput = () => { f.label = label.value; };
+
+      const type = document.createElement("select");
+      FIELD_TYPES.forEach(([v, name]) => type.add(new Option(name, v)));
+      type.value = f.type || "text";
+      type.onchange = () => { f.type = type.value; renderFieldsAdmin(); };
+
+      const third = document.createElement("input");
+      if (f.type === "select") {
+        third.placeholder = "Možnosti, ločene z vejico";
+        third.value = f.options || "";
+        third.oninput = () => { f.options = third.value; };
+      } else if (f.type === "checkbox") {
+        third.placeholder = "(ni potrebno)";
+        third.disabled = true;
+      } else {
+        third.placeholder = "Primer v polju (neobvezno)";
+        third.value = f.hint || "";
+        third.oninput = () => { f.hint = third.value; };
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "inline";
+      const sw = document.createElement("label");
+      sw.className = "switch";
+      const req = document.createElement("input");
+      req.type = "checkbox";
+      req.checked = !!f.required;
+      req.onchange = () => { f.required = req.checked; };
+      sw.append(req, document.createTextNode("Obvezno"));
+      const del = mk("danger mini", "Izbriši", "", () => {
+        editFields = editFields.filter(x => x.id !== id);
+        editOrder.splice(i, 1);
+        renderFieldsAdmin();
+      });
+      actions.append(sw, up, down, del);
+      row.append(label, type, third, actions);
     }
-
-    const actions = document.createElement("div");
-    actions.className = "inline";
-    const sw = document.createElement("label");
-    sw.className = "switch";
-    const req = document.createElement("input");
-    req.type = "checkbox";
-    req.checked = !!f.required;
-    req.onchange = () => { f.required = req.checked; };
-    sw.append(req, document.createTextNode("Obvezno"));
-    const up = document.createElement("button");
-    up.type = "button"; up.className = "secondary mini"; up.textContent = "↑"; up.title = "Premakni više";
-    up.onclick = () => { if (i > 0) { [editFields[i - 1], editFields[i]] = [editFields[i], editFields[i - 1]]; renderFieldsAdmin(); } };
-    const down = document.createElement("button");
-    down.type = "button"; down.className = "secondary mini"; down.textContent = "↓"; down.title = "Premakni niže";
-    down.onclick = () => { if (i < editFields.length - 1) { [editFields[i + 1], editFields[i]] = [editFields[i], editFields[i + 1]]; renderFieldsAdmin(); } };
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "danger mini"; del.textContent = "Izbriši";
-    del.onclick = () => { editFields.splice(i, 1); renderFieldsAdmin(); };
-    actions.append(sw, up, down, del);
-
-    row.append(label, type, third, actions);
     box.append(row);
   });
 }
 
 $("addField").onclick = () => {
-  editFields.push({ id: newFieldId(), label: "", type: "text", required: false, hint: "", options: "" });
+  const f = { id: newFieldId(), label: "", type: "text", required: false, hint: "", options: "" };
+  editFields.push(f);
+  editOrder.push(f.id);
   renderFieldsAdmin();
-  const inputs = $("fieldsAdminList").querySelectorAll(".field-row > input");
-  if (inputs.length) inputs[inputs.length - 2 >= 0 ? inputs.length - 2 : 0].focus();
+  const last = $("fieldsAdminList").lastElementChild;
+  const input = last && last.querySelector("input");
+  if (input) input.focus();
 };
 
 $("saveFields").onclick = async () => {
   const list = editFields.map(f => ({ ...f, label: String(f.label || "").trim() })).filter(f => f.label);
   const bad = list.find(f => f.type === "select" && !optionsList(f).length);
   if (bad) return fieldsStatus(`Polje »${bad.label}« potrebuje vsaj eno možnost (ločene z vejico).`, true);
+  const order = normalizeOrder(editOrder.filter(id => DEFAULT_ORDER.includes(id) || list.some(f => f.id === id)), list);
   const btn = $("saveFields");
   btn.disabled = true;
   try {
-    const json = JSON.stringify(list);
+    const json = JSON.stringify({ v: 2, fields: list, order });
     await sbChange("site_settings", "POST", { key: "fields", value: json, updated_at: new Date().toISOString() },
       "?on_conflict=key", "resolution=merge-duplicates,return=representation");
     customFields = list;
+    formOrder = order;
     lastFieldsJson = json;
     try { localStorage.setItem("timprintsFields", json); } catch (_) {}
-    editFields = JSON.parse(json);
+    editFields = JSON.parse(JSON.stringify(list));
+    editOrder = order.slice();
     renderCustomFields();
     renderFieldsAdmin();
-    fieldsStatus("Polja so shranjena in vidna na vseh napravah.", false);
+    fieldsStatus("Polja in vrstni red so shranjeni in vidni na vseh napravah.", false);
   } catch (err) {
-    fieldsStatus("Polj ni bilo mogoče shraniti: " + err.message, true);
+    fieldsStatus("Shranjevanje ni uspelo: " + err.message, true);
   } finally {
     btn.disabled = false;
   }
@@ -1249,7 +1431,11 @@ $("orderForm").onsubmit = async e => {
   const chosen = (m?.colors || []).filter(c => c.available !== false && selectedColors.includes(c.name)).slice(0, maxColors());
   if (!m || !chosen.length) return alert(fmt(siteCopy.noColorSelected));
   const maxS = parseFloat(siteCopy.maxSize) || 0;
-  if (maxS && ["sizeW", "sizeH", "sizeD"].some(id => parseFloat($(id).value) > maxS)) return alert(fmt(siteCopy.sizeTooBig));
+  if (!$("sizeGroup").classList.contains("hidden") && sizeMode === "custom") {
+    const vals = ["sizeW", "sizeH", "sizeD"].map(id => parseFloat($(id).value));
+    if (!vals.some(v => v > 0)) return alert(fmt(siteCopy.sizeCustomEmpty));
+    if (maxS && vals.some(v => v > maxS)) return alert(fmt(siteCopy.sizeTooBig));
+  }
   const extra = collectExtra();
   const status = $("formStatus"), btn = $("submitBtn");
   btn.disabled = true;
@@ -1274,6 +1460,7 @@ $("orderForm").onsubmit = async e => {
     status.className = "status show ok";
     status.textContent = siteCopy.successMsg;
     e.target.reset();
+    setSizeMode("original");
     selectedColors = [];
     renderMaterials();
   } catch (err) {
